@@ -218,7 +218,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 33 · Nov 20';
+const VERSION='Version 34 · Nov 22';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -901,7 +901,7 @@ function updateDef(d,dt,ph){
   else if(ph==='ready')defSteer(d,o,dt,.7);
   else if(d.state==='chase'){d.chaseDelay-=dt;
     // race to the spot just ahead of where his man meets the disc: in front, he takes it; beaten, the man's body is in the way
-    if(o.state==='chase'&&!d.help){const f=G.flight;d.tx=o.tx-(f?f.ux:0);d.ty=o.ty-(f?f.uy:0)}if(d.chaseDelay<=0)steer(d,d.tx,d.ty,1.08,dt,55,9);else defSteer(d,o,dt,1)}
+    if(o.state==='chase'&&!d.help){const f=G.flight,[ux,uy]=f?dirAt(f,f.T*.85):[0,0];d.tx=o.tx-ux;d.ty=o.ty-uy}if(d.chaseDelay<=0)steer(d,d.tx,d.ty,1.08,dt,55,9);else defSteer(d,o,dt,1)}
   else defSteer(d,o,dt,1);
 }
 // Stack discipline, every style: there is always a cut on. The next cutter starts his jab as the one
@@ -1304,11 +1304,20 @@ function clearOut(e){
 // short but get a little arc the longer they go, like real ones: a 35-yard flat is over everybody's reach in
 // the middle, so only someone near the thrower or where it comes down can get a hand on it.
 function arcOf(type,L){return type==='huck'?2.5+L*.11:Math.max(0,(L-12)*.085)}
+// Where the disc is at time t of its flight. A curved throw (Q/E) really flies the curve: it bows out to the side
+// and still lands where it was aimed, and if nobody gets it, it carries on the way the curve was heading.
 function discAt(f,t){
-  const s=t/f.T;
-  if(s<=1)return{x:lerp(f.fx,f.tx,s),y:lerp(f.fy,f.ty,s),z:(f.type==='huck'?lerp(1.5,1,s):lerp(1.4,1,s))+4*f.apex*s*(1-s),late:false};
-  const ex=t-f.T,sp=Math.min(f.dist/f.T*.55,10);
-  return{x:f.tx+f.ux*sp*ex,y:f.ty+f.uy*sp*ex,z:1-ex*(f.type==='huck'?3.2:2.6),late:true};
+  const s=t/f.T,b=f.bend;
+  if(s<=1){const o=b&&b.k?bendAt(b,s):0;return{x:lerp(f.fx,f.tx,s)+(o?b.nx*o:0),y:lerp(f.fy,f.ty,s)+(o?b.ny*o:0),z:(f.type==='huck'?lerp(1.5,1,s):lerp(1.4,1,s))+4*f.apex*s*(1-s),late:false}}
+  const ex=t-f.T,sp=Math.min(f.dist/f.T*.55,10),[dx,dy]=dirAt(f,f.T);
+  return{x:f.tx+dx*sp*ex,y:f.ty+dy*sp*ex,z:1-ex*(f.type==='huck'?3.2:2.6),late:true};
+}
+// which way the disc is travelling at time t (a unit vector): along the line for a straight throw, along the
+// bend for a curved one
+function dirAt(f,t){
+  const b=f.bend;if(!b||!b.k)return[f.ux,f.uy];
+  const s=clamp(t/f.T,0,1),w=2*b.k*(1-2*s),dx=f.tx-f.fx+b.nx*w,dy=f.ty-f.fy+b.ny*w,L=Math.hypot(dx,dy)||1;
+  return[dx/L,dy/L];
 }
 function meetPoint(e,f){
   const reach=1.9+e.p.jmp*.09,v=e.speed*1.12,end=f.T+(f.type==='huck'?.28:.36);
@@ -1368,7 +1377,8 @@ function openness(e){
   const L=Math.max(1,dist(h.x,h.y,ax,ay));
   // a shaky thrower can miss even an open man: fold his likely miss distance into the read
   const er=throwErr(h.p.thr,L,huck?'huck':'flat'),miss=huck?clamp((er*.3-.3)*.3,0,.35):clamp((er*.6-.3)*.3,0,.4); // receivers track hucks, so misses matter less there
-  const f={type:huck?'huck':'flat',fx:h.x,fy:h.y,tx:ax,ty:ay,t:0,T,dist:L,ux:(ax-h.x)/L,uy:(ay-h.y)/L,apex:arcOf(huck?'huck':'flat',L)};
+  const lean=G.demo?0:G.lean||0;
+  const f={type:huck?'huck':'flat',fx:h.x,fy:h.y,tx:ax,ty:ay,t:0,T:T*(lean?1.12:1),dist:L,ux:(ax-h.x)/L,uy:(ay-h.y)/L,apex:arcOf(huck?'huck':'flat',L),bend:lean?bendOf(h.x,h.y,ax,ay,lean):null};
   const od=G.def[e.idx];
   const r={x:e.x,y:e.y,vx:e.vx,vy:e.vy,speed:e.speed,p:e.p,tx:ax,ty:ay};
   const d={x:od.x,y:od.y,vx:od.vx,vy:od.vy,speed:od.speed,p:od.p};
@@ -1382,7 +1392,7 @@ function openness(e){
     steer(r,r.tx,r.ty,1.12,dt,60,25);
     // before he reacts to the throw he's still guarding: on the man's disc side, stepping into the lane with him
     if(delay>0){delay-=dt;if(G.dScheme!=='zone'){const Lr=Math.hypot(h.x-r.x,h.y-r.y)||1;steer(d,r.x+(h.x-r.x)/Lr*.8,r.y+(h.y-r.y)/Lr*.8,1,dt,48,6)}}
-    else steer(d,r.tx-f.ux,r.ty-f.uy,1.08,dt,55,9);
+    else{const[ux,uy]=dirAt(f,f.T*.85);steer(d,r.tx-ux,r.ty-uy,1.08,dt,55,9)}
     r.x+=r.vx*dt;r.y+=r.vy*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;
     for(const q of others){if(q.pursue&&f.t>.15)steer(q,ax,ay,1.08,dt,55,9);if(q.pursue||f.t<.7){q.x+=q.vx*dt;q.y+=q.vy*dt}}
     separate(r,d);for(const q of others)separate(r,q);
@@ -1393,9 +1403,9 @@ function openness(e){
     if(c.z<=1.95+d.p.jmp*.09&&dist(d.x,d.y,c.x,c.y)<.68+d.p.def*.035)return .8;
     const rd=dist(r.x,r.y,c.x,c.y);
     if(c.z<=1.9+r.p.jmp*.09&&rd<1.15+r.p.hnd*.03+(c.late?.65:0)){
-      const rAlong=(r.x-c.x)*f.ux+(r.y-c.y)*f.uy;
-      let p=posD(r.p,d.p,d.x,d.y,c.x,c.y,f.ux,f.uy,rAlong,rd,huck,c.late);
-      for(const q of others)if(!(q.mark&&f.t<.4))p=Math.max(p,posD(r.p,q.p,q.x,q.y,c.x,c.y,f.ux,f.uy,rAlong,rd,huck,c.late));
+      const[ux,uy]=dirAt(f,f.t),rAlong=(r.x-c.x)*ux+(r.y-c.y)*uy;
+      let p=posD(r.p,d.p,d.x,d.y,c.x,c.y,ux,uy,rAlong,rd,huck,c.late);
+      for(const q of others)if(!(q.mark&&f.t<.4))p=Math.max(p,posD(r.p,q.p,q.x,q.y,c.x,c.y,ux,uy,rAlong,rd,huck,c.late));
       return 1-(1-p)*(1-miss);
     }
   }
@@ -1408,7 +1418,7 @@ function openness(e){
 const catchPct=o=>Math.round(25+58*Math.pow(1-o,10));
 const openColor=o=>{const c=catchPct(o);return c>=70?PAL.sea:c>=45?PAL.gold:PAL.red};
 function openCached(e){
-  if(e._oT==null||G.t-e._oT>.06||G.t<e._oT||e._oH!==G.holder){e._o=openness(e);e._oT=G.t;e._oH=G.holder}
+  if(e._oT==null||G.t-e._oT>.06||G.t<e._oT||e._oH!==G.holder||e._oL!==G.lean){e._o=openness(e);e._oT=G.t;e._oH=G.holder;e._oL=G.lean}
   return e._o;
 }
 function chooseReceiver(tx,ty,ex=G.holder,T){
@@ -1495,7 +1505,7 @@ function updateFlight(dt){
   const f=G.flight;f.t+=dt;
   const{x,y,z,late}=discAt(f,f.t);
   G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);
-  const bo=f.bend?bendAt(f.bend,f.t/f.T):0;G.disc.ox=f.bend?f.bend.nx*bo:0;G.disc.oy=f.bend?f.bend.ny*bo:0;
+  const[ux,uy]=dirAt(f,f.t); // the way it's actually travelling decides who's in front of whom
   if(z<=0){
     const out=x<0||x>FL||y<0||y>FW;
     turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f});return;
@@ -1523,7 +1533,7 @@ function updateFlight(dt){
   const thrP=G.off[f.thrower].p;
   if(offC&&defC&&f.type==='huck'){
     // both under it: a sky battle, won by whoever is better positioned underneath and jumps higher
-    const pD=contest(offC.e,x,y,f.ux,f.uy,offC.dd,true,late,d=>d!==defC.e).pD;
+    const pD=contest(offC.e,x,y,ux,uy,offC.dd,true,late,d=>d!==defC.e).pD;
     const tx0=G.off[f.thrower].x;faceTo(defC.e,tx0);
     if(Math.random()>=pD){act(defC.e,'sky');doCatch(offC.e,f,'SKYED!')}
     else{faceTo(offC.e,tx0);act(offC.e,'sky');turnover({label:'SKYED!',x,y,by:defC.e,kind:'d',f})}
@@ -1539,7 +1549,7 @@ function updateFlight(dt){
     else{faceTo(c.e,G.off[f.thrower].x);act(c.e,'block')}
   }else{
     const huck=f.type==='huck';
-    const{pD,by}=contest(c.e,x,y,f.ux,f.uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
+    const{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
     if(by&&Math.random()<pD){faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':late?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(late)maybeInjury(by,.05);return}
     // he won the position battle; now he just has to hang on
     // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck or a layout make them likelier
@@ -2032,7 +2042,7 @@ function drawPlayer(e,col){
   }
 }
 function drawDisc(){
-  const d=G.disc,fl=!!G.flight;let X=sx(d.x+(fl?d.ox||0:0)),Y=sy(d.y+(fl?d.oy||0:0));
+  const d=G.disc,fl=!!G.flight;let X=sx(d.x),Y=sy(d.y);
   ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X-4,Y-1,8,3);
   let Z=Y-Math.round(d.z*ZH)-6;
   const hA=!fl&&G.holder>=0?G.off[G.holder].act:null;
@@ -2226,7 +2236,7 @@ function showHow(back){
         <span class="kbd">MOUSE</span><span>Aim. The dotted line shows the flight, the circle shows how accurate this thrower is (worse throwers have bigger circles), and the white ring marks who will go get it.</span>
         <span class="kbd">CLICK</span><span>Flat throw. Fast and accurate, shorter range. Long ones have a little arc, so a defender in the middle can't reach them.</span>
         <span class="kbd">SHIFT+CLICK</span><span>Huck. A long, floating throw that the wind pushes around. Right-click works too.</span>
-        <span class="kbd">Q / E</span><span>Curve the next throw left or right. Press again to go back to straight; it resets after every throw. The disc still lands where you aim. Bending it around the red wedge makes a point-block much less likely, at the cost of a slightly slower, less accurate throw.</span>
+        <span class="kbd">Q / E</span><span>Curve the next throw left or right. Press again to go back to straight; it resets after every throw. The disc really flies the curve and still lands where you aim, so you can bend it around the red wedge (a point-block is much less likely) or around a defender standing in the lane. The cost: a slightly slower, less accurate throw, and anyone standing on the bow can get a hand on it.</span>
         <span class="kbd">SPACE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
         <span class="kbd">T</span><span>Timeout while you hold the disc. Two per game. Your line gets some energy back.</span>
         <span class="kbd">ESC</span><span>Pause.</span>

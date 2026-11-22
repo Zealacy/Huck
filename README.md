@@ -24,7 +24,7 @@ The schools are real and wear their actual school colors. Every player is genera
 | Mouse | Aim |
 | Click | Flat throw |
 | Shift+click (or right-click) | Huck |
-| Q / E | Curve the next throw left or right (press again for straight; resets after each throw). It still lands where you aim; bending around the mark makes a point-block much less likely, but the throw is a bit slower and less accurate |
+| Q / E | Curve the next throw left or right (press again for straight; resets after each throw). The disc really flies the curve and still lands where you aim: bend it around the mark (a point-block is much less likely) or around a defender in the lane, but anyone standing on the bow can get a hand on it, and the throw is a bit slower and less accurate |
 | Space | Pivot fake, which opens the mark briefly |
 | T | Timeout (two per game) |
 | Esc / P | Pause |
