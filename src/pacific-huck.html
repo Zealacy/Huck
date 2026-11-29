@@ -202,12 +202,56 @@ div.lc{cursor:default}
 .en i.hi{background:var(--sea)}.en i.mid{background:var(--gold)}.en i.lo{background:var(--red)}
 input[type=checkbox]{width:calc(var(--u)*18);height:calc(var(--u)*18);accent-color:var(--gold);padding:0;margin:0;flex:none}
 @media (prefers-reduced-motion:reduce){.ticker p{animation:none}}
+/* phones and tablets: thumb buttons over the field, the turn-sideways card, no browser gestures over the game */
+html,body{overscroll-behavior:none}
+#frame,#pad,#turn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#cv,#pad{touch-action:none}
+#ui{touch-action:manipulation}
+#ui input{-webkit-user-select:text;user-select:text}
+html.phone body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+html.phone #frame{box-shadow:none;overflow:hidden}
+html.phone .titlebox{margin-top:calc(var(--u)*40)}
+html.touch .kbd:not(.keep){display:none}
+html.touch #ui input:not([type=checkbox]){font-size:16px}
+#pad{position:absolute;inset:0;pointer-events:none}
+#pad[hidden]{display:none}
+.pb{pointer-events:auto;position:absolute;box-sizing:border-box;min-width:44px;height:max(44px,calc(var(--u)*50));padding:0 12px;margin:0;
+  font-family:var(--font-display);font-weight:700;font-size:max(13px,calc(var(--u)*15));letter-spacing:.06em;color:var(--chalk);white-space:nowrap;
+  background:rgba(31,48,68,.8);border:2px solid var(--ink);border-radius:0;box-shadow:inset 0 0 0 2px rgba(122,149,176,.6);touch-action:none;cursor:pointer}
+.pb.on{background:var(--sunset);color:var(--ink);box-shadow:inset 0 0 0 2px var(--sunset-deep)}
+.pb.dim{opacity:.4}
+.pb b{color:var(--gold)}
+#tpause{left:6px;top:6px;width:max(44px,calc(var(--u)*50));padding:0}
+#ttime{right:6px;top:6px}
+.pcol{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;gap:8px;width:max(96px,calc(var(--u)*110))}
+.pcol .pb{position:relative;width:100%}
+.pcurve{display:flex;gap:8px}
+.pcurve .pb{flex:1;padding:0}
+#pad.def .pcol{display:none}
+#turn{display:none}
+@media (orientation:portrait){html.phone #turn{display:flex;position:fixed;inset:0;z-index:20;background:var(--night);align-items:center;justify-content:center;text-align:center;padding:24px}}
+#turn .t{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:300px}
+#turn b{font-family:var(--font-display);font-size:20px;color:var(--gold);letter-spacing:.06em}
+#turn span{color:var(--dim);font-size:16px}
+#turn i{display:block;width:40px;height:70px;border:4px solid var(--chalk);border-radius:8px;animation:turnit 2.4s ease-in-out infinite}
+@keyframes turnit{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){#turn i{animation:none;transform:rotate(-90deg)}}
 </style>
 
 <div id="wrap"><div id="frame">
   <canvas id="cv" width="960" height="540" aria-label="Pacific Huck game field"></canvas>
+  <div id="pad" hidden>
+    <button class="pb" id="tpause" aria-label="Pause">II</button>
+    <button class="pb" id="ttime">TIMEOUT <b>x2</b></button>
+    <div class="pcol">
+      <button class="pb" id="thuck">HUCK</button>
+      <div class="pcurve"><button class="pb" id="tcl" aria-label="Curve left">&lt;</button><button class="pb" id="tcr" aria-label="Curve right">&gt;</button></div>
+      <button class="pb" id="tfake">FAKE</button>
+    </div>
+  </div>
   <div id="ui"></div>
 </div></div>
+<div id="turn"><div class="t"><i></i><b>Turn your phone sideways</b><span>Pacific Huck plays in landscape.</span></div></div>
 
 <script>
 (()=>{
@@ -218,7 +262,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 34 · Nov 22';
+const VERSION='Version 35 · Nov 29';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -361,6 +405,7 @@ const SFX={
 
 // ---------------------------------------------------------------- input
 // Throwing: aim with the mouse and click where you want the disc to go. Shift+click (or right-click) hucks it.
+// On a phone or tablet it's a thumb on the field instead (see "phones and tablets" below).
 const input={mx:W/2,my:H/2,in:false,shift:false};
 function mouseWorld(){return{x:G.camX+input.mx/PPY,y:(input.my-FT)/SQ}}
 function canvasPoint(e){const r=cvs.getBoundingClientRect();input.mx=(e.clientX-r.left)*W/r.width;input.my=(e.clientY-r.top)*H/r.height}
@@ -373,10 +418,14 @@ function mouseAim(huck){
   if(over){dx*=maxR/d;dy*=maxR/d;d=maxR}
   return{h,tx:h.x+dx,ty:h.y+dy,d,huck,over};
 }
-cvs.addEventListener('mousemove',e=>{canvasPoint(e);input.in=true;input.shift=e.shiftKey});
-cvs.addEventListener('mouseleave',()=>input.in=false);
+// a phone also turns every tap into mouse events; those must never throw a second time
+let lastTouchT=-1e9;
+const fromTouch=()=>performance.now()-lastTouchT<900;
+cvs.addEventListener('mousemove',e=>{if(fromTouch())return;canvasPoint(e);input.in=true;input.shift=e.shiftKey});
+cvs.addEventListener('mouseleave',()=>{if(!TOUCH.on)input.in=false});
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('mousedown',e=>{
+  if(fromTouch())return;
   audio();canvasPoint(e);input.in=true;
   if(!canAim())return;
   const a=mouseAim(e.shiftKey||e.button===2);
@@ -398,7 +447,108 @@ window.addEventListener('keydown',e=>{
   if(k==='arrowleft'||k==='arrowright'){const b=ui.querySelector(k==='arrowleft'?'[data-prev]':'[data-next]');if(b){e.preventDefault();b.click()}}
 });
 window.addEventListener('keyup',e=>{if(e.key==='Shift')input.shift=false});
-window.addEventListener('blur',()=>{input.shift=false;if(G&&!G.demo&&!G.paused&&['live','flight','ready'].includes(G.phase))togglePause()});
+window.addEventListener('blur',()=>{input.shift=false;pauseIfLive()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseIfLive()});
+// leaving the game (another app, another tab, the phone turned upright) pauses a live point
+function pauseIfLive(){endTouch();if(G&&!G.demo&&!G.paused&&['live','flight','ready'].includes(G.phase))togglePause()}
+
+// ---------------------------------------------------------------- phones and tablets
+// Two separate switches. touchUI is the controls: a thumb on the field plus buttons, instead of mouse and keys. It
+// follows whatever you used last, so a touchscreen laptop flips over when you touch the screen and back when you
+// use the mouse. PHONE is the screen: phone-sized, so the picture trims most of the sky to make the field and the
+// players bigger, and the game asks to be held sideways.
+const MQ_COARSE=matchMedia('(pointer: coarse)'),MQ_PORTRAIT=matchMedia('(orientation: portrait)');
+let touchUI=MQ_COARSE.matches,PHONE=false,CROP=0,SCALE=1,seenDevice=false;
+const PHONE_CROP=60; // canvas rows of sky trimmed off the top on a phone
+function detectDevice(){
+  const touchy=MQ_COARSE.matches||navigator.maxTouchPoints>0,short=Math.min(screen.width||innerWidth,screen.height||innerHeight);
+  PHONE=touchy&&short<=520;CROP=PHONE?PHONE_CROP:0;
+  if(!seenDevice){seenDevice=true;if(PHONE)touchUI=true} // a phone always starts with touch controls
+  document.documentElement.classList.toggle('phone',PHONE);
+  document.documentElement.classList.toggle('touch',touchUI);
+}
+function setTouchUI(v){if(touchUI===v)return;touchUI=v;document.documentElement.classList.toggle('touch',v);if(!v)endTouch()}
+window.addEventListener('pointerdown',e=>setTouchUI(e.pointerType!=='mouse'),true);
+// a real mouse moving switches back; the browser's own pretend moves (no movement) and a phone's copies of taps don't
+let mouseMoves=0,mouseT=0;
+window.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||!touchUI||fromTouch()||!(e.movementX||e.movementY))return;
+  const now=performance.now();if(now-mouseT>600)mouseMoves=0;mouseT=now;
+  if(++mouseMoves>=3)setTouchUI(false);
+},true);
+const onPortrait=()=>{if(PHONE&&MQ_PORTRAIT.matches)pauseIfLive()};
+if(MQ_PORTRAIT.addEventListener)MQ_PORTRAIT.addEventListener('change',onPortrait);else MQ_PORTRAIT.addListener(onPortrait);
+const pxToCanvas=px=>px/SCALE; // CSS pixels on the screen, in canvas pixels
+
+// Touch and lift. Put a thumb where you want the disc to go: the aim line, accuracy circle and white ring show
+// up, with the readout above your thumb. Slide to fine-tune, lift to throw. A touch that hasn't slid snaps to the
+// teammate under it and leads him in stride: the same throw his open dot was judged on (a huck past 30 yards).
+// Lift on the thrower to cancel.
+const TOUCH={on:false,id:null,x0:0,y0:0,moved:false};
+function endTouch(){if(TOUCH.on){TOUCH.on=false;TOUCH.id=null;input.in=false}}
+function touchAim(){
+  const h=G.off[G.holder];
+  if(Math.hypot(input.mx-sx(h.x),input.my-(sy(h.y)-14))<Math.max(20,pxToCanvas(30)))return{h,cancel:true};
+  let snap=null;
+  if(!TOUCH.moved){
+    let bd=Math.max(24,pxToCanvas(36));
+    for(const e of G.off){if(e.idx===G.holder)continue;const d=Math.hypot(input.mx-sx(e.x),input.my-(sy(e.y)-18));if(d<bd){bd=d;snap=e}}
+  }
+  if(snap){
+    const l=leadFor(h,snap,!!G.huckArm),L=dist(h.x,h.y,l.ax,l.ay),maxR=l.huck?huckRange(h.p.thr):flatRange(h.p.thr);
+    return{h,tx:l.ax,ty:l.ay,d:Math.min(L,maxR),huck:l.huck,over:L>maxR,snap};
+  }
+  // free aim at the thumb; anything past flat range goes as a huck
+  const w=mouseWorld();
+  let dx=w.x-h.x,dy=w.y-h.y,d=Math.hypot(dx,dy);
+  const huck=!!G.huckArm||d>flatRange(h.p.thr),maxR=huck?huckRange(h.p.thr):flatRange(h.p.thr),over=d>maxR;
+  if(over){dx*=maxR/d;dy*=maxR/d;d=maxR}
+  return{h,tx:h.x+dx,ty:h.y+dy,d,huck,over,snap:null};
+}
+cvs.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse')return;
+  e.preventDefault();lastTouchT=performance.now();
+  if(TOUCH.on)return; // one aiming thumb at a time
+  TOUCH.on=true;TOUCH.id=e.pointerId;TOUCH.moved=false;
+  try{cvs.setPointerCapture(e.pointerId)}catch(_){}
+  canvasPoint(e);TOUCH.x0=input.mx;TOUCH.y0=input.my;input.in=true;
+});
+cvs.addEventListener('pointermove',e=>{
+  if(!TOUCH.on||e.pointerId!==TOUCH.id)return;
+  lastTouchT=performance.now();canvasPoint(e);
+  if(Math.hypot(input.mx-TOUCH.x0,input.my-TOUCH.y0)>Math.max(8,pxToCanvas(12)))TOUCH.moved=true;
+});
+cvs.addEventListener('pointerup',e=>{
+  if(!TOUCH.on||e.pointerId!==TOUCH.id)return;
+  lastTouchT=performance.now();canvasPoint(e);audio();
+  const a=canAim()?touchAim():null;endTouch();
+  if(a&&!a.cancel)throwDisc(a.huck?'huck':'flat',a.tx,a.ty,false);
+});
+cvs.addEventListener('pointercancel',e=>{if(e.pointerId===TOUCH.id){lastTouchT=performance.now();endTouch()}});
+cvs.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false}); // no zooming, scrolling or magnifier over the field
+// the thumb buttons: left thumb for what the left hand does on a keyboard, pause and timeout up top
+const pad=document.getElementById('pad');let padKey='';
+function padBtn(id,fn){document.getElementById(id).addEventListener('pointerdown',e=>{e.preventDefault();lastTouchT=performance.now();fn()})}
+function curveTo(want){if(!canAim())return;G.lean=G.lean===want?0:want;beep(G.lean?520:380,.04,'square',.02)}
+padBtn('tpause',()=>{endTouch();togglePause()});
+padBtn('ttime',()=>{endTouch();callTimeout()});
+padBtn('thuck',()=>{if(!canAim())return;G.huckArm=!G.huckArm;beep(G.huckArm?520:380,.04,'square',.02)});
+padBtn('tcl',()=>curveTo(-1));padBtn('tcr',()=>curveTo(1));
+padBtn('tfake',()=>{if(canAim())pivotFake()});
+// the buttons show while you play on a touch screen, lit for whatever the next throw is set to
+function updatePad(){
+  const show=!!(touchUI&&G&&!G.demo&&!G.paused&&G.phase!=='over'&&G.phase!=='idle'&&!ui.firstElementChild);
+  const off=show&&['live','ready','flight'].includes(G.phase),can=show&&G.phase==='live'&&G.holder>=0;
+  const key=show?`1${+off}${+can}${+!!G.huckArm}${G.lean||0}${G.timeouts}`:'0';
+  if(key===padKey)return;padKey=key;
+  pad.hidden=!show;if(!show)return;
+  pad.classList.toggle('def',!off);
+  for(const id of['thuck','tcl','tcr','tfake'])document.getElementById(id).classList.toggle('dim',!can);
+  document.getElementById('thuck').classList.toggle('on',!!G.huckArm);
+  document.getElementById('tcl').classList.toggle('on',G.lean===-1);
+  document.getElementById('tcr').classList.toggle('on',G.lean===1);
+  const tb=document.getElementById('ttime');tb.innerHTML=`TIMEOUT <b>x${G.timeouts}</b>`;tb.classList.toggle('dim',!can||G.timeouts<=0);
+}
 
 // ---------------------------------------------------------------- match state
 let G=null;
@@ -590,9 +740,9 @@ function setupPossession(x,y,label){
     if(o===h){d.state='mark';d.x=h.x+Math.cos(G.markAng)*1.2;d.y=h.y+Math.sin(G.markAng)*1.2}
     else{d.state='guard';const[x,y]=G.dScheme==='zone'?zoneSpot(d):[o.x+1,o.y+G.os*1.2];d.x=x;d.y=y}
   }
-  G.phase='ready';G.readyT=1.0;G.stallT=0;G.markerSet=false;G.settle=0;G.resetCut=false;G.fake=0;G.lean=0;
+  G.phase='ready';G.readyT=1.0;G.stallT=0;G.markerSet=false;G.settle=0;G.resetCut=false;G.fake=0;G.lean=0;G.huckArm=false;
   G.disc.x=x;G.disc.y=y;G.disc.z=1.1;
-  G.camX=clamp(x-16,-4,FL+4-VIEW);
+  G.camX=camFor(x,false);
   if(label)banner(label,G.dScheme==='zone'?"THEY'RE IN A ZONE · ZONE O":'',PAL.sea,G.dScheme==='zone'?1.6:1.0);
 }
 
@@ -1360,10 +1510,12 @@ function contest(rcv,px,py,ux,uy,rcvDist,huck,late,skip){
 // It predicts the race: you lead him, the disc flies, his defender reacts and runs at the same
 // spot. It also turns red if a defender is standing in the lane on a flat throw.
 // Where to put the disc so it arrives where he'll be: lead him by the flight time.
-function leadSpot(h,e){
+function leadSpot(h,e){return leadFor(h,e,false)}
+// where to put it to hit him in stride (forceHuck: it goes as a huck at any distance)
+function leadFor(h,e,forceHuck){
   let ax=e.x,ay=e.y,T=0,huck=false;
   for(let i=0;i<3;i++){
-    const L=Math.max(1,dist(h.x,h.y,ax,ay));huck=L>30;
+    const L=Math.max(1,dist(h.x,h.y,ax,ay));huck=forceHuck||L>30;
     T=L/(huck?14+h.p.thr*.55:19+h.p.thr*.9)+(huck?.35:0);
     ax=clamp(e.x+e.vx*T,0,FL);ay=clamp(e.y+e.vy*T,1,FW-1);
   }
@@ -1447,7 +1599,7 @@ function throwDisc(type,ax,ay,ai){
   const maxR=type==='flat'?flatRange(thr):huckRange(thr);
   if(d>maxR){dx*=maxR/d;dy*=maxR/d;d=maxR}
   let tx=h.x+dx,ty=h.y+dy;
-  const lean=G.lean||0;G.lean=0; // a curve only lasts one throw
+  const lean=G.lean||0;G.lean=0;G.huckArm=false; // a curve (or the HUCK button) only lasts one throw
   // a curved throw costs a little accuracy and a little time
   let err=throwErr(thr,d,type)*(lean?1.2:1);
   const ea=Math.random()*Math.PI*2,er=err*Math.sqrt(Math.random())*1.2;
@@ -1695,9 +1847,12 @@ function update(dt){
     }
   }
   if(ph==='dead'){G.deadT-=dt;if(G.deadT<=0){G.phase='wait';const f=G.after;G.after=null;f&&f()}}
-  const tx=clamp(G.phase==='flight'?G.disc.x-30:G.disc.x-16,-4,FL+4-VIEW);
+  const tx=camFor(G.disc.x,G.phase==='flight');
   G.camX+=(tx-G.camX)*Math.min(1,dt*2.5);
 }
+// where the camera sits: the disc 16 yards in from the left edge (20 on a touch screen, clear of the thumb
+// buttons), 30 while it's in the air
+function camFor(x,air){return clamp(x-(air?30:touchUI?20:16),touchUI?-12:-4,FL+4-VIEW)}
 
 // ---------------------------------------------------------------- defense (simulated, like the other side of the ball in classic arcade football)
 function startDefense(x,fromPull){
@@ -1831,10 +1986,12 @@ function togglePause(){
     <div class="eyebrow">Paused</div><h2>${esc(G.me.team.abbr)} ${G.score[0]} – ${G.score[1]} ${esc(G.opp.team.abbr)}</h2>
     <button class="btn" data-primary id="resume">Resume <span class="kbd">Esc</span></button>
     <button class="btn alt" id="pauto">Coach calls lines: ${G.autoLines?'On':'Off'}</button>
+    <button class="btn alt" id="psnd">Sound: ${muted?'Off':'On'}</button>
     <button class="btn alt" id="phow">How to play</button>
     <button class="btn alt" id="pquit">${G.career?'Forfeit this game':'Quit to title'}</button></div></div>`;
   document.getElementById('resume').addEventListener('click',togglePause);
   document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;setAutoLines(G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
+  document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
   document.getElementById('phow').addEventListener('click',()=>showHow(()=>{G.paused=false;togglePause()}));
   document.getElementById('pquit').addEventListener('click',()=>{
     if(G.career){G.phase='over';const res={us:G.score[0],them:Math.max(G.target,G.score[1]),win:false,stats:G.stats,pp:G.pp,forfeit:true};G.paused=false;clearTimers();G.onEnd&&G.onEnd(res)}
@@ -2072,8 +2229,10 @@ function drawGroundLayer(){
   }
 }
 function drawAim(){
-  if(!input.in||!canAim()){G.aimR=null;return}
-  const{h,tx,ty,d,huck,over}=mouseAim(input.shift);
+  if(!input.in||!canAim()||(touchUI&&!TOUCH.on)){G.aimR=null;return}
+  const tch=TOUCH.on,A=tch?touchAim():mouseAim(input.shift);
+  if(A.cancel){const h=A.h,up=sy(h.y)-13*P-(PHONE?52:42);text('LIFT TO CANCEL',sx(h.x),up<CROP+(PHONE?80:64)?sy(h.y)+(PHONE?30:22):up,PHONE?15:11,PAL.chalk,'center');G.aimR=null;return}
+  const{h,tx,ty,d,huck,over}=A;
   const b=bendOf(h.x,h.y,tx,ty,G.lean||0);
   const relIn=Math.abs(angDiff(b.rel,G.markAng))<.8,straightIn=Math.abs(angDiff(b.straight,G.markAng))<.8;
   const inW=relIn&&G.fake<=0,around=!relIn&&straightIn&&G.lean&&G.fake<=0;
@@ -2088,49 +2247,78 @@ function drawAim(){
   const er=throwErr(h.p.thr,d,huck?'huck':'flat')*1.2;
   ctx.globalAlpha=.35;ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(X,Y,Math.max(4,er*PPY),Math.max(2.5,er*SQ),0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
   rect(X-6,Y,4,2,c);rect(X+3,Y,4,2,c);rect(X,Y-4,2,3,c);rect(X,Y+3,2,3,c);
-  text(`${huck?'HUCK':'FLAT'} ${Math.round(d)}YD`,X+14,Y-6,10,c,'left');
-  if(inW)text('INTO THE MARK',X+14,Y+8,9,PAL.sunset,'left');
-  else if(around)text('AROUND THE MARK',X+14,Y+8,9,PAL.sea,'left');
-  G.aimR=chooseReceiver(tx,ty)||null;
+  G.aimR=A.snap||chooseReceiver(tx,ty)||null;
+  if(tch)aimReadout(`${huck?'HUCK':'FLAT'} ${Math.round(d)}YD`,c,inW?['INTO THE MARK',PAL.sunset]:around?['AROUND THE MARK',PAL.sea]:null);
+  else{
+    text(`${huck?'HUCK':'FLAT'} ${Math.round(d)}YD`,X+14,Y-6,10,c,'left');
+    if(inW)text('INTO THE MARK',X+14,Y+8,9,PAL.sunset,'left');
+    else if(around)text('AROUND THE MARK',X+14,Y+8,9,PAL.sea,'left');
+  }
   h.face=tx>=h.x?1:-1;
+}
+// On a touch screen the readout sits above your thumb where you can see it, with the open dot of whoever would go
+// get it (when there's no room above, it goes to the left).
+function aimReadout(s,c,warn){
+  const fs=PHONE?16:13,ws=PHONE?12:10,pd=6,r=G.aimR,ds=r?fs:0;
+  ctx.font=`700 ${fs}px ${FONT}`;let w=ctx.measureText(s).width+(r?ds+8:0);
+  if(warn){ctx.font=`700 ${ws}px ${FONT}`;w=Math.max(w,ctx.measureText(warn[0]).width)}
+  w=Math.ceil(w)+pd*2;const hh=fs+pd*2+(warn?ws+5:0);
+  let x=input.mx-w/2,y=input.my-pxToCanvas(50)-hh;
+  if(y<CROP+(PHONE?72:60)){x=input.mx-pxToCanvas(44)-w;y=input.my-hh/2}
+  x=clamp(x,4,W-w-4);y=clamp(y,CROP+4,H-hh-4);
+  rect(x-2,y-2,w+4,hh+4,PAL.ink);rect(x,y,w,hh,PAL.panel);
+  if(r){const k=ds/9,X=Math.round(x+pd+ds/2),Y=Math.round(y+pd+fs/2-1);ctx.save();ctx.translate(X,Y);ctx.scale(k,k);ctx.translate(-X,-Y);dot(X,Y,openColor(openCached(r)));ctx.restore()}
+  text(s,x+pd+(r?ds+8:0),y+pd+fs-2,fs,c,'left');
+  if(warn)text(warn[0],x+pd,y+pd+fs+3+ws,ws,warn[1],'left',false);
 }
 // A small colored dot above each teammate: green open, yellow contested, red covered.
 // The teammate your aim would send gets a white ring around his dot.
 function dot(X,Y,c){rect(X-1,Y-3,3,1,c);rect(X-2,Y-2,5,1,c);rect(X-3,Y-1,7,3,c);rect(X-2,Y+2,5,1,c);rect(X-1,Y+3,3,1,c)}
 function drawOpenDots(){
   if(!(G.phase==='live'||G.phase==='ready')||G.demo||G.holder<0)return;
+  const k=PHONE?1.6:1;
   for(const e of G.off){
     if(e.idx===G.holder)continue;
     const X=sx(e.x);if(X<-20||X>W+20)continue;
-    const Y=sy(e.y)-13*P-(e.isMe?28:8);
+    const Y=sy(e.y)-13*P-(e.isMe?28:8)-(k>1?4:0);
+    if(k!==1){ctx.save();ctx.translate(X,Y);ctx.scale(k,k);ctx.translate(-X,-Y)}
     if(G.aimR===e){dot(X,Y,PAL.chalk);rect(X-4,Y-1,9,3,PAL.chalk);rect(X-1,Y-4,3,9,PAL.chalk);rect(X-3,Y-3,7,7,PAL.chalk)}
     rect(X-2,Y-3,5,7,PAL.ink);rect(X-3,Y-2,7,5,PAL.ink);
     dot(X,Y,openColor(openCached(e)));
+    if(k!==1)ctx.restore();
   }
 }
 function drawHUD(){
   if(G.demo)return;
+  // On a phone the HUD sits below the trimmed sky and comes out a bit bigger. hud() draws a box at its laptop
+  // spot, scaled around the anchor (ax,ay) and moved by (dx,dy).
+  const hs=PHONE?1.2:1;
+  const hud=(ax,ay,dx,dy,fn)=>{ctx.save();ctx.translate(ax+dx,ay+dy);ctx.scale(hs,hs);ctx.translate(-ax,-ay);fn();ctx.restore()};
   // scoreboard
-  const bx=W/2-160,by=8;
-  rect(bx-3,by-3,326,50,PAL.ink);rect(bx,by,320,44,PAL.panel);
-  rect(bx+4,by+4,72,36,G.meCol.j);rect(bx+4,by+32,72,8,G.meCol.s);
-  text(G.me.team.abbr,bx+40,by+27,16,PAL.chalk,'center');
-  text(String(G.score[0]),bx+112,by+34,28,PAL.chalk,'center');
-  text(`TO ${G.target}`,bx+160,by+20,10,PAL.dim,'center',false);
-  text(G.halfDone?'2ND':'1ST',bx+160,by+34,10,PAL.sea,'center',false);
-  text(String(G.score[1]),bx+208,by+34,28,PAL.chalk,'center');
-  rect(bx+244,by+4,72,36,G.oppCol.j);rect(bx+244,by+32,72,8,G.oppCol.s);
-  text(G.opp.team.abbr,bx+280,by+27,16,G.oppCol.j==='#ece6d6'?PAL.ink:PAL.chalk,'center',G.oppCol.j!=='#ece6d6');
-  // wind
-  rect(10,8,148,44,PAL.ink);rect(12,10,144,40,PAL.panel);
-  text('WIND',22,26,10,PAL.dim,'left',false);
-  text(`${G.wind.mph} MPH`,22,42,12,PAL.chalk,'left');
-  const ax=126,ay=30,wl=Math.min(14,4+G.wind.mph);
-  const ex=ax+Math.cos(G.wind.ang)*wl,ey=ay+Math.sin(G.wind.ang)*wl*.7;
-  ctx.strokeStyle=PAL.sea;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ax-Math.cos(G.wind.ang)*wl,ay-Math.sin(G.wind.ang)*wl*.7);ctx.lineTo(ex,ey);ctx.stroke();
-  rect(ex-3,ey-3,6,6,PAL.sea);
+  hud(W/2,0,0,CROP,()=>{
+    const bx=W/2-160,by=8;
+    rect(bx-3,by-3,326,50,PAL.ink);rect(bx,by,320,44,PAL.panel);
+    rect(bx+4,by+4,72,36,G.meCol.j);rect(bx+4,by+32,72,8,G.meCol.s);
+    text(G.me.team.abbr,bx+40,by+27,16,PAL.chalk,'center');
+    text(String(G.score[0]),bx+112,by+34,28,PAL.chalk,'center');
+    text(`TO ${G.target}`,bx+160,by+20,10,PAL.dim,'center',false);
+    text(G.halfDone?'2ND':'1ST',bx+160,by+34,10,PAL.sea,'center',false);
+    text(String(G.score[1]),bx+208,by+34,28,PAL.chalk,'center');
+    rect(bx+244,by+4,72,36,G.oppCol.j);rect(bx+244,by+32,72,8,G.oppCol.s);
+    text(G.opp.team.abbr,bx+280,by+27,16,G.oppCol.j==='#ece6d6'?PAL.ink:PAL.chalk,'center',G.oppCol.j!=='#ece6d6');
+  });
+  // wind (on a touch screen it moves over to make room for the pause button)
+  hud(10,0,touchUI?pxToCanvas(54):0,CROP,()=>{
+    rect(10,8,148,44,PAL.ink);rect(12,10,144,40,PAL.panel);
+    text('WIND',22,26,10,PAL.dim,'left',false);
+    text(`${G.wind.mph} MPH`,22,42,12,PAL.chalk,'left');
+    const ax=126,ay=30,wl=Math.min(14,4+G.wind.mph);
+    const ex=ax+Math.cos(G.wind.ang)*wl,ey=ay+Math.sin(G.wind.ang)*wl*.7;
+    ctx.strokeStyle=PAL.sea;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ax-Math.cos(G.wind.ang)*wl,ay-Math.sin(G.wind.ang)*wl*.7);ctx.lineTo(ex,ey);ctx.stroke();
+    rect(ex-3,ey-3,6,6,PAL.sea);
+  });
   // who has it: a name card in the bottom-right corner
-  if(G.holder>=0&&(G.phase==='live'||G.phase==='ready')){
+  if(G.holder>=0&&(G.phase==='live'||G.phase==='ready'))hud(W-10,H-26,0,touchUI?16:0,()=>{
     const h=G.off[G.holder],b=h.p.base||h.p,x0=W-222,y0=H-74;
     rect(x0-2,y0-2,214,50,PAL.ink);rect(x0,y0,210,46,PAL.panel);
     rect(x0+5,y0+5,30,36,G.meCol.j);rect(x0+5,y0+33,30,8,G.meCol.s);
@@ -2139,25 +2327,29 @@ function drawHUD(){
     text(nm.length>17?nm.slice(0,16)+'.':nm,x0+44,y0+21,12,PAL.chalk,'left');
     text(`${POS[b.pos].toUpperCase()} · THR ${b.thr}`,x0+44,y0+37,9,PAL.dim,'left',false);
     text('★'.repeat(starsOf(b)),x0+204,y0+37,10,PAL.gold,'right',false);
-  }
-  // right info
-  rect(W-158,8,148,44,PAL.ink);rect(W-156,10,144,40,PAL.panel);
-  text(G.rain?'DRIZZLE':G.pnw?'OVERCAST':'GOLDEN HOUR',W-146,26,10,PAL.dim,'left',false);
-  text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
-  G.toasts.forEach((t,i)=>{const y=H-34-i*18;ctx.globalAlpha=Math.min(1,t.t*2);rect(10,y-13,Math.min(W-20,t.s.length*8+20),17,'rgba(11,18,26,.8)');text(t.s.toUpperCase(),18,y,10,PAL.gold,'left',false);ctx.globalAlpha=1});
+  });
+  // right info (on a touch screen the timeout button sits there instead)
+  if(!touchUI)hud(W-10,0,0,CROP,()=>{
+    rect(W-158,8,148,44,PAL.ink);rect(W-156,10,144,40,PAL.panel);
+    text(G.rain?'DRIZZLE':G.pnw?'OVERCAST':'GOLDEN HOUR',W-146,26,10,PAL.dim,'left',false);
+    text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
+  });
+  // notes along the bottom (on a touch screen, clear of the thumb buttons)
+  const tf=PHONE?13:10,tx0=touchUI?Math.max(110,pxToCanvas(96))+pxToCanvas(20):10;
+  G.toasts.forEach((t,i)=>{const y=H-34-i*(tf+8);ctx.globalAlpha=Math.min(1,t.t*2);rect(tx0,y-tf-3,Math.min(W-20,t.s.length*tf*.8+20),tf+7,'rgba(11,18,26,.8)');text(t.s.toUpperCase(),tx0+8,y,tf,PAL.gold,'left',false);ctx.globalAlpha=1});
   // stall
   if(G.holder>=0&&G.phase==='live'){
     const h=G.off[G.holder],n=stallNum();
     if(n>0){
-      const X=sx(h.x),Y=sy(h.y)-13*P-22;
+      const k=PHONE?1.4:1,X=sx(h.x),Y=sy(h.y)-13*P-22;
       const c=n>=8?PAL.red:n>=5?PAL.gold:PAL.chalk;
-      const zn=G.dScheme==='zone',bw=60+(G.lean?90:0)+(zn?54:0);rect(X-bw/2,Y-12,bw,16,PAL.ink);
-      text(`STALL ${n}${zn?' · ZONE':''}${G.lean?G.lean<0?' · CURVE L':' · CURVE R':''}`,X,Y+1,10,c,'center',false);
+      const zn=G.dScheme==='zone',bw=(60+(G.lean?90:0)+(zn?54:0))*k;rect(X-bw/2,Y+4-16*k,bw,16*k,PAL.ink);
+      text(`STALL ${n}${zn?' · ZONE':''}${G.lean?G.lean<0?' · CURVE L':' · CURVE R':''}`,X,Y+4-3*k,Math.round(10*k),c,'center',false);
     }
   }
   if(G.phase==='ready')text('CHECK',W/2,sy(-1.5)-4,14,PAL.sea,'center');
-  // controls strip
-  if(G.phase==='live'||G.phase==='ready'||G.phase==='flight'){
+  // controls strip (laptop)
+  if(!touchUI&&(G.phase==='live'||G.phase==='ready'||G.phase==='flight')){
     rect(0,H-20,W,20,'rgba(11,18,26,.72)');
     text('CLICK  FLAT    SHIFT+CLICK  HUCK    Q/E  CURVE    SPACE  PIVOT FAKE    T  TIMEOUT    ESC  PAUSE',W/2,H-6,10,PAL.dim,'center',false);
   }
@@ -2183,7 +2375,7 @@ function render(){
   G.aimR=null;drawAim();drawOpenDots();
   if(G.rain){ctx.fillStyle='rgba(200,215,230,.45)';for(const r of G.rainDrops)ctx.fillRect(Math.round(r.x),Math.round(r.y),1,7)}
   drawHUD();drawBanner();
-  if(note){note.t-=1/60;text(note.s.toUpperCase(),W/2,H-30,12,PAL.chalk,'center');if(note.t<=0)note=null}
+  if(note){note.t-=1/60;text(note.s.toUpperCase(),W/2,H-30,PHONE?15:12,PAL.chalk,'center');if(note.t<=0)note=null}
   cvs.style.cursor=(!G.demo&&G.phase==='live'&&!ui.firstElementChild)?'none':'default';
 }
 let lastT=performance.now();
@@ -2191,7 +2383,7 @@ let loopErrors=0;
 function loop(now){
   // the first frame's timestamp can be a hair before the page's start time; never step backwards
   const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
-  try{if(G&&!G.paused)update(dt);render()}
+  try{if(G&&!G.paused)update(dt);render();updatePad()}
   catch(err){if(loopErrors++<3)console.error(err)} // one bad frame must never freeze the game
   requestAnimationFrame(loop);
 }
@@ -2220,7 +2412,7 @@ function showTitle(){
       <button class="btn alt" id="quick">Quick game</button>
       <button class="btn alt" id="how">How to play</button>
     </div>
-    <p class="foot">Built for laptops: mouse or trackpad to aim, keyboard for the rest. <span class="kbd">M</span> mutes. · ${VERSION}</p>
+    <p class="foot">${touchUI?'Touch the field to aim, lift to throw.':'Built for laptops: mouse or trackpad to aim, keyboard for the rest. <span class="kbd">M</span> mutes.'} · ${VERSION}</p>
   </div></div>`);
   on('contk',()=>{CAR=K;showCoachHub()});
   on('newk',()=>{const go=()=>showTeamPick('Head coach','Pick your program',null,startCoach,showTitle);
@@ -2232,7 +2424,15 @@ function showHow(back){
   show(`<div class="screen"><div class="panel">
     <div class="eyebrow">How to play</div><h2>Move the disc. Beat the mark.</h2>
     <div class="how">
-      <div class="keys">
+      <div class="keys">${touchUI?`
+        <span class="kbd keep">TOUCH</span><span>Put your thumb where you want the disc to go. The dotted line shows the flight, the circle shows how accurate this thrower is, the white ring marks who will go get it, and the box above your thumb says what kind of throw it is.</span>
+        <span class="kbd keep">LIFT</span><span>Throw it. Slide first to fine-tune. To cancel, slide back onto the thrower and lift there.</span>
+        <span class="kbd keep">TAP</span><span>A quick tap on a teammate hits him in stride: the same throw his open dot was judged on.</span>
+        <span class="kbd keep">HUCK</span><span>Makes the next throw a huck: a long, floating throw that the wind pushes around. Anything past flat range goes as a huck anyway.</span>
+        <span class="kbd keep">&lt; &gt;</span><span>Curve the next throw left or right. Tap again for straight; it resets after every throw. The disc really flies the curve, so you can bend it around the red wedge or a defender in the lane, but anyone on the bow can get a hand on it.</span>
+        <span class="kbd keep">FAKE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
+        <span class="kbd keep">TIMEOUT</span><span>Top right, while you hold the disc. Two per game. Your line gets some energy back.</span>
+        <span class="kbd keep">II</span><span>Pause. Sound on or off is in the pause menu.</span>`:`
         <span class="kbd">MOUSE</span><span>Aim. The dotted line shows the flight, the circle shows how accurate this thrower is (worse throwers have bigger circles), and the white ring marks who will go get it.</span>
         <span class="kbd">CLICK</span><span>Flat throw. Fast and accurate, shorter range. Long ones have a little arc, so a defender in the middle can't reach them.</span>
         <span class="kbd">SHIFT+CLICK</span><span>Huck. A long, floating throw that the wind pushes around. Right-click works too.</span>
@@ -2240,7 +2440,7 @@ function showHow(back){
         <span class="kbd">SPACE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
         <span class="kbd">T</span><span>Timeout while you hold the disc. Two per game. Your line gets some energy back.</span>
         <span class="kbd">ESC</span><span>Pause.</span>
-        <span class="kbd">M</span><span>Sound on or off.</span>
+        <span class="kbd">M</span><span>Sound on or off.</span>`}
       </div>
       <ul>
         <li>You control whoever holds the disc. Throwers can't run, so every point is a chain of passes into the end zone on the right.</li>
@@ -2780,19 +2980,20 @@ function finishRecruiting(){
 
 // ---------------------------------------------------------------- layout + boot
 function fit(){
-  const r=wrap.getBoundingClientRect();
-  const s=Math.max(.2,Math.min(r.width/W,r.height/H));
-  frame.style.width=Math.floor(W*s)+'px';frame.style.height=Math.floor(H*s)+'px';frame.style.setProperty('--u',s+'px');
+  const r=wrap.getBoundingClientRect(),vh=H-CROP; // on a phone the top of the sky is trimmed off
+  const s=Math.max(.2,Math.min(r.width/W,r.height/vh));SCALE=s;
+  frame.style.width=Math.floor(W*s)+'px';frame.style.height=Math.floor(vh*s)+'px';frame.style.setProperty('--u',s+'px');
+  if(CROP){cvs.style.height=Math.round(H*s)+'px';cvs.style.marginTop=-Math.round(CROP*s)+'px'}else{cvs.style.height='';cvs.style.marginTop=''}
 }
-window.addEventListener('resize',fit);
+window.addEventListener('resize',()=>{detectDevice();fit()});
 function boot(data){
-  fit();
+  detectDevice();fit();
   if(data&&data.coach)try{localStorage.setItem(COACH_KEY,JSON.stringify(data.coach))}catch(e){}
   showTitle();
   requestAnimationFrame(loop);
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum()};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k)};
 })();
 </script>
