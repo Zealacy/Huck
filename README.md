@@ -2,7 +2,7 @@
 
 **Pacific Huck** is a retro arcade game about West Coast high school ultimate frisbee.
 
-Open `index.html` in a browser to play. It's a single file with no build step. `src/pacific-huck.html` is the same game without the HTML wrapper, used for publishing.
+Play it at https://zealacy.github.io/Huck/ or open `index.html` in a browser. The whole game is one file, `src/pacific-huck.html` (also published as a claude.ai artifact). `sh build.sh` wraps it into `index.html` with the page head, including the tags that let phones install it; run it after every change to the game. `manifest.webmanifest`, `icons/` and `sw.js` are what make it installable and playable offline.
 
 ## Modes
 - **Quick game:** pick any two of 17 real high school programs from Washington, Oregon and California and play to 7.
@@ -49,3 +49,13 @@ The game notices a touch screen on its own: a phone or tablet starts with touch 
 The camera keeps the thrower a little farther from the left edge on touch screens so the buttons don't cover his dump.
 
 On a phone the menus get their own layout: bigger text, every button at least 44 pixels tall, panels that fill the screen and scroll, and the main button (Line up, Take the field, Save lines, Finish recruiting...) pinned to the bottom so it's always in reach. Wide tables drop their least useful columns (the roster keeps name, position, OVR, stars, line and skill points), the coach hub shows the next game first, and picking a player or buying an upgrade keeps your place in the list. Tablets keep the laptop layout but get the same 44-pixel buttons and the pinned main button. On any touch screen the player screen also spells out what each rating does, since there's no mouse to hover.
+
+## On your Home Screen (free, no app store)
+Pacific Huck can sit on a phone's Home Screen like an app: its own icon, full screen and sideways, and it still opens with no signal once you've played it (a small offline helper keeps the last copy; updates still arrive as soon as you're online). Nothing to pay and no store involved:
+- **iPhone or iPad:** in Safari, tap Share, then **Add to Home Screen**.
+- **Android:** in Chrome, open the ⋮ menu, then **Install app** or **Add to Home screen**.
+
+On phones the title screen has an **Add to Home Screen** button with these steps (on Android Chrome it opens the install prompt itself).
+
+## Save codes
+Your head coach program is saved in the browser you play in. **Save codes** (on the title screen, or **Save code** in the hub) turn it into a short block of text you can copy or share, and load on any other phone, computer or browser. Use one to back up a long career, or to move it: on an iPhone the Home Screen version keeps its own saves, apart from Safari, and Safari can clear a site's saved data if you don't open it for a while. Loading a code asks before it replaces a program, and a damaged or tampered code is refused or cleaned up.

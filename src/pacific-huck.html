@@ -280,6 +280,13 @@ html.touch .autol{min-height:44px}
 html.touch input[type=checkbox]{width:22px;height:22px}
 html.touch #ui input:not([type=checkbox]){min-height:44px}
 html.touch .ahint{display:block;grid-column:1/-1;font-size:calc(var(--u)*12);margin-top:calc(var(--u)*-5)}
+/* the title's second row, save codes, install steps */
+.menu2{display:flex;gap:calc(var(--u)*10);flex-wrap:wrap;justify-content:center}
+textarea.code{font-family:ui-monospace,"Courier New",monospace;font-size:calc(var(--u)*12);line-height:1.3;background:var(--ink);color:var(--chalk);border:calc(var(--u)*2) solid var(--line);
+  padding:calc(var(--u)*6) calc(var(--u)*8);width:100%;box-sizing:border-box;resize:none;word-break:break-all;flex:none}
+#ui textarea{-webkit-user-select:text;user-select:text}
+html.touch #ui textarea{font-size:16px}
+.steps{margin:0;padding-left:calc(var(--u)*22);display:flex;flex-direction:column;gap:calc(var(--u)*8)}
 </style>
 
 <div id="wrap"><div id="frame">
@@ -306,7 +313,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 36 · Nov 29';
+const VERSION='Version 37 · Nov 29';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -523,6 +530,17 @@ window.addEventListener('pointermove',e=>{
 const onPortrait=()=>{if(PHONE&&MQ_PORTRAIT.matches)pauseIfLive()};
 if(MQ_PORTRAIT.addEventListener)MQ_PORTRAIT.addEventListener('change',onPortrait);else MQ_PORTRAIT.addListener(onPortrait);
 const pxToCanvas=px=>px/SCALE; // CSS pixels on the screen, in canvas pixels
+
+// Home Screen. The real site (index.html, which carries the manifest) can go on a phone's Home Screen for free:
+// its own icon, full screen and sideways, and it opens with no signal once it's been played (sw.js keeps a copy).
+const HAS_MANIFEST=!!document.querySelector('link[rel="manifest"]');
+let installEvt=null; // Android Chrome's own install prompt, when it offers one
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+const canInstall=()=>HAS_MANIFEST&&!standalone()&&(!!installEvt||touchUI||PHONE);
+const onTitle=()=>!!ui.querySelector('.titlebox');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(onTitle())showTitle()});
+window.addEventListener('appinstalled',()=>{installEvt=null;if(onTitle())showTitle()});
+if(HAS_MANIFEST&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 // Touch and lift. Put a thumb where you want the disc to go: the aim line, accuracy circle and white ring show
 // up, with the readout above your thumb. Slide to fine-tune, lift to throw. A touch that hasn't slid snaps to the
@@ -2464,6 +2482,7 @@ function showTitle(){
       <button class="btn alt" id="quick">Quick game</button>
       <button class="btn alt" id="how">How to play</button>
     </div>
+    <div class="menu2"><button class="btn alt small" id="codes">Save codes</button>${canInstall()?`<button class="btn alt small" id="inst">${touchUI||PHONE?'Add to Home Screen':'Install app'}</button>`:''}</div>
     <p class="foot">${touchUI?'Touch the field to aim, lift to throw.':'Built for laptops: mouse or trackpad to aim, keyboard for the rest. <span class="kbd">M</span> mutes.'} · ${VERSION}</p>
   </div></div>`);
   on('contk',()=>{CAR=K;showCoachHub()});
@@ -2471,6 +2490,8 @@ function showTitle(){
     K?confirmScreen('Start a new program?',`This replaces your ${esc(TEAM(K.teamId).name)} program (year ${K.year}, ${K.titles} title${K.titles===1?'':'s'}).`,'Start a new program',go,showTitle):go()});
   on('quick',()=>showTeamPick('Quick game','Pick your team',null,id=>showTeamPick('Quick game','Pick the opponent',id,opp=>quickPregame(id,opp))));
   on('how',()=>showHow(showTitle));
+  on('codes',()=>showSaveCodes(showTitle));
+  on('inst',()=>{if(installEvt){const e=installEvt;installEvt=null;e.prompt();Promise.resolve(e.userChoice).then(()=>{if(onTitle())showTitle()}).catch(()=>{})}else showInstall(showTitle)});
 }
 function showHow(back){
   show(`<div class="screen"><div class="panel">
@@ -2703,6 +2724,93 @@ function bestLine(ro,kind){
   return hs.concat(ro.filter(p=>!hs.includes(p)).sort((a,b)=>sc(b)-sc(a)).slice(0,7-hs.length));
 }
 function canUpgrade(p,a){return p[a]<10&&(ATTR.reduce((t,k)=>t+p[k],0)+1)/ATTR.length<=(p.pot||9.6)+.01}
+// How to put it on a Home Screen (iPhones have no install prompt a page can show, so it's the Share menu)
+function showInstall(back){
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*600)">
+    <div class="eyebrow">Free · no app store</div><h2>Put it on your Home Screen</h2>
+    <p class="dim">Pacific Huck gets its own icon, opens full screen and sideways, and still opens with no signal once you've played it.</p>
+    <ol class="steps">
+      <li class="${ios?'gold':''}"><b>iPhone or iPad:</b> in Safari, tap the Share button (the square with the arrow), then <b>Add to Home Screen</b>.</li>
+      <li class="${ios?'':'gold'}"><b>Android:</b> in Chrome, open the ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>.</li>
+    </ol>
+    ${ios?'<p class="small">On an iPhone the Home Screen version keeps its own saves, apart from Safari. To bring a program over, copy its save code here first (Save codes on the title screen), then load it there.</p>':''}
+    <div class="row end actions"><button class="btn" id="iback" data-primary>Got it</button></div>
+  </div></div>`);
+  on('iback',back);
+}
+
+// ---------------------------------------------------------------- save codes
+// A save code is the whole program as text you can copy, share or keep: to back it up, or to move it to another
+// phone, computer or browser. "PH1." + base64 of the gzipped JSON ("PH0." + plain JSON where a browser can't gzip).
+const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)};
+const unb64=str=>{const s=atob(str),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
+async function pipeBytes(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
+async function encodeSave(c){
+  const raw=new TextEncoder().encode(JSON.stringify(c));
+  if(typeof CompressionStream==='function'){try{return'PH1.'+b64(await pipeBytes(raw,new CompressionStream('gzip')))}catch(e){}}
+  return'PH0.'+b64(raw);
+}
+// A pasted code is outside data: drop anything that could be read as markup, cap silly strings, skip keys that
+// could reach the object prototype, and only take something that looks like a program.
+function cleanSave(v,depth=0){
+  if(depth>14)return null;
+  if(typeof v==='string')return v.replace(/[<>]/g,'').slice(0,240);
+  if(Array.isArray(v))return v.map(x=>cleanSave(x,depth+1));
+  if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v)){if(k==='__proto__'||k==='constructor'||k==='prototype')continue;o[k]=cleanSave(v[k],depth+1)}return o}
+  return typeof v==='number'?(Number.isFinite(v)?v:0):v;
+}
+async function decodeSave(text){
+  const t=String(text||'').replace(/\s+/g,''),m=/^PH([01])\.([A-Za-z0-9+/=]+)$/.exec(t);
+  if(!m||t.length>4e6)return null;
+  let bytes=unb64(m[2]);
+  if(m[1]==='1')bytes=await pipeBytes(bytes,new DecompressionStream('gzip'));
+  const c=cleanSave(JSON.parse(new TextDecoder().decode(bytes)));
+  if(!c||c.mode!=='coach'||!TEAM(c.teamId)||!c.rosters||!Array.isArray(c.rosters[c.teamId])||!c.season||typeof c.year!=='number'||!c.totals)return null;
+  return migrate(c);
+}
+function showSaveCodes(back,msg){
+  const K=CAR&&CAR.mode==='coach'?CAR:loadCoach();
+  show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*640)">
+    <div class="eyebrow">Save codes</div><h2>Back up or move your program</h2>
+    <p class="dim small">Your program lives in this browser only. A save code is a copy of it as text: keep it somewhere safe, or load it on another phone, computer or browser. On an iPhone, Safari can clear saved data for sites you haven't opened in a while, and the Home Screen version keeps its own saves, so a code is how you carry a program between them.</p>
+    ${K?`<h3>${esc(TEAM(K.teamId).name)} · year ${K.year} · ${K.totals.w}-${K.totals.l} all-time</h3>
+      <textarea id="scode" class="code" rows="3" readonly spellcheck="false" aria-label="Your save code">Making your code…</textarea>
+      <div class="row"><button class="btn" id="scopy" disabled>Copy code</button>${navigator.share?'<button class="btn alt" id="sshare" disabled>Share</button>':''}<span class="small dim" id="snote"></span></div>`
+      :'<p>No program saved here yet. Start one, or load a code below.</p>'}
+    <h3>Load a save code</h3>
+    <textarea id="sload" class="code" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Paste a save code" placeholder="Paste a save code here"></textarea>
+    <div class="row"><button class="btn alt" id="sdo">Load this program</button><span class="small ${msg&&msg.bad?'bad':'good'}" id="serr">${msg?esc(msg.t):''}</span></div>
+    <div class="row end actions"><button class="btn" id="sback" data-primary>Back</button></div>
+  </div></div>`);
+  on('sback',back);
+  let code='';
+  if(K)encodeSave(K).then(c=>{
+    code=c;const ta=document.getElementById('scode');if(!ta)return;
+    ta.value=c;document.getElementById('scopy').disabled=false;const sh=document.getElementById('sshare');if(sh)sh.disabled=false;
+    document.getElementById('snote').textContent=`${Math.ceil(c.length/1000)} KB of text`;
+  });
+  on('scopy',async()=>{
+    const note=document.getElementById('snote');
+    try{await navigator.clipboard.writeText(code);note.textContent='Copied. Paste it into a note or a message to yourself.';note.className='small good'}
+    catch(e){const ta=document.getElementById('scode');ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}
+      note.textContent=ok?'Copied.':'Select the code above and copy it.';note.className='small '+(ok?'good':'gold')}
+  });
+  on('sshare',()=>{navigator.share({title:'Pacific Huck save code',text:code}).catch(()=>{})});
+  on('sdo',async()=>{
+    const txt=document.getElementById('sload').value,err=document.getElementById('serr');
+    let c=null;try{c=await decodeSave(txt)}catch(e){c=null}
+    if(!c){err.textContent=txt.trim()?"That isn't a whole Pacific Huck save code. Copy all of it and try again.":'Paste a code first.';err.className='small bad';return}
+    const go=()=>{
+      const before=localStorage.getItem(COACH_KEY),prev=CAR;
+      try{CAR=c;saveProgram();showCoachHub()}
+      catch(e){try{before?localStorage.setItem(COACH_KEY,before):localStorage.removeItem(COACH_KEY)}catch(_){}CAR=prev;showSaveCodes(back,{bad:true,t:"That code didn't load. Your old program is still here."})}
+    };
+    const cur=loadCoach();
+    if(cur)confirmScreen('Load this program?',`This replaces your ${esc(TEAM(cur.teamId).name)} program (year ${cur.year}) with ${esc(TEAM(c.teamId).name)} (year ${c.year}).`,'Load it',go,()=>showSaveCodes(back));
+    else go();
+  });
+}
 function confirmScreen(title,body,yes,onYes,onNo){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*480)"><h2>${esc(title)}</h2><p class="dim">${body}</p>
     <div class="row between actions"><button class="btn alt" id="cno" data-primary>Keep it</button><button class="btn" id="cyes">${esc(yes)}</button></div></div></div>`);
@@ -2779,7 +2887,7 @@ function showCoachHub(){
   show(`<div class="screen"><div class="panel hub">
     <div class="row between"><div><div class="eyebrow">Head coach · Year ${CAR.year}</div><h2>${esc(t.name)}</h2>
       <div class="dim">${esc(t.city)}, ${t.st} · ${st.w}-${st.l} this year · ${CAR.titles} title${CAR.titles===1?'':'s'} · ${CAR.totals.w}-${CAR.totals.l} all-time</div></div>
-      <div class="row"><span class="ccbadge" title="Coaching credits: facilities and recruiting">${CAR.cc} CC</span><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
+      <div class="row"><span class="ccbadge" title="Coaching credits: facilities and recruiting">${CAR.cc} CC</span><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
     <div class="hub-grid coach">
       <section class="card">
         <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
@@ -2795,6 +2903,7 @@ function showCoachHub(){
   on('kplay',playCoachGame);on('koff',startOffseason);on('kplay2',playCoachGame);on('koff2',startOffseason);
   on('klines',showLinesEditor);on('kfac',showFacilities);on('khof',showHallOfFame);
   on('kquit',()=>{saveProgram();showTitle()});
+  on('kcode',()=>{saveProgram();showSaveCodes(showCoachHub)});
 }
 function cleanName(v,max){return String(v||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max)}
 function showCoachPlayer(id,renaming){
