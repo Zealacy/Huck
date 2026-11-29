@@ -210,7 +210,6 @@ html,body{overscroll-behavior:none}
 #ui input{-webkit-user-select:text;user-select:text}
 html.phone body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 html.phone #frame{box-shadow:none;overflow:hidden}
-html.phone .titlebox{margin-top:calc(var(--u)*40)}
 html.touch .kbd:not(.keep){display:none}
 html.touch #ui input:not([type=checkbox]){font-size:16px}
 #pad{position:absolute;inset:0;pointer-events:none}
@@ -236,6 +235,51 @@ html.touch #ui input:not([type=checkbox]){font-size:16px}
 #turn i{display:block;width:40px;height:70px;border:4px solid var(--chalk);border-radius:8px;animation:turnit 2.4s ease-in-out infinite}
 @keyframes turnit{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){#turn i{animation:none;transform:rotate(-90deg)}}
+/* menus on a phone: a bigger unit for everything in them, panels that use the whole screen and scroll, the main
+   buttons stuck to the bottom, and nothing too small to read or tap. Laptops never see any of this. */
+.lshort,.ahint,.actions.ph{display:none}
+html.phone #ui{--u:var(--mu)}
+html.touch .panel{padding-bottom:0}
+html.touch .panel>:last-child:not(.actions){margin-bottom:calc(var(--u)*18)}
+html.touch .panel>.actions{position:sticky;bottom:0;z-index:3;background:var(--panel);margin:0 calc(var(--u)*-22);padding:calc(var(--u)*8) calc(var(--u)*22) calc(var(--u)*12);box-shadow:0 calc(var(--u)*-2) 0 var(--panel-2)}
+html.touch .panel>.actions:empty{display:none}
+html.phone .panel{max-width:100%;max-height:100%;border-width:calc(var(--u)*2);box-shadow:inset 0 0 0 calc(var(--u)*2) var(--panel-2);padding:calc(var(--u)*12) calc(var(--u)*14) 0;gap:calc(var(--u)*10)}
+html.phone .panel>:last-child:not(.actions){margin-bottom:calc(var(--u)*12)}
+html.phone .panel>.actions{margin:0 calc(var(--u)*-14);padding:calc(var(--u)*8) calc(var(--u)*14) calc(var(--u)*10)}
+html.phone .actions.ph{display:flex}
+html.phone .dt,html.phone .xs,html.phone .lfull,html.phone .lc .num{display:none}
+html.phone .lshort{display:inline}
+html.phone h2{font-size:calc(var(--u)*20)}
+html.phone .side h2{font-size:calc(var(--u)*17)}
+html.phone .vs{font-size:calc(var(--u)*22)}
+html.phone .eyebrow{font-size:calc(var(--u)*11.5)}
+html.phone th{font-size:calc(var(--u)*11)}
+html.phone .small,html.phone .lc .pp,html.phone .rename label{font-size:calc(var(--u)*13)}
+html.phone table.roster{font-size:calc(var(--u)*14)}
+html.phone .tagO,html.phone .tagD,html.phone .lc .pos,html.phone td.pos,html.phone .lc .stars,html.phone table.roster .stars{font-size:calc(var(--u)*12)}
+html.phone .logo .a{font-size:calc(var(--u)*22)}
+html.phone .logo .b{font-size:calc(var(--u)*62)}
+html.phone .titlebox{margin-top:calc(var(--u)*10);gap:calc(var(--u)*10)}
+html.phone .tag{font-size:calc(var(--u)*15)}
+html.phone .how{grid-template-columns:minmax(0,1fr)}
+html.phone .hub-grid.coach,html.phone .two.post{grid-template-columns:minmax(0,1fr)}
+html.phone .hub-grid.coach>.card:last-child{display:contents}
+html.phone .hub-grid.coach .nextbox{order:-1}
+html.phone .hub-grid.coach>.card:last-child>.two{order:1;background:var(--ink);padding:calc(var(--u)*12) calc(var(--u)*14)}
+html.phone th,html.phone td.small{white-space:nowrap}
+html.phone .hof-boards{grid-template-columns:repeat(2,minmax(0,1fr))}
+html.phone .lc{grid-template-columns:minmax(0,1fr) calc(var(--u)*16) auto calc(var(--u)*44) auto;font-size:calc(var(--u)*14)}
+html.phone .rename{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+html.phone .ticker .big{font-size:calc(var(--u)*18)}
+html.phone .stylepick.compact .sbtn{font-size:calc(var(--u)*12)}
+/* fingers: everything you tap is at least 44px, and the hints a mouse would hover for are written out */
+html.touch .btn,html.touch .tile,html.touch button.lc,html.touch .tog,html.touch .plus,html.touch .choice{min-height:44px}
+html.touch .tog{min-width:48px}
+html.touch tr.click td{height:40px}
+html.touch .autol{min-height:44px}
+html.touch input[type=checkbox]{width:22px;height:22px}
+html.touch #ui input:not([type=checkbox]){min-height:44px}
+html.touch .ahint{display:block;grid-column:1/-1;font-size:calc(var(--u)*12);margin-top:calc(var(--u)*-5)}
 </style>
 
 <div id="wrap"><div id="frame">
@@ -262,7 +306,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 35 · Nov 29';
+const VERSION='Version 36 · Nov 29';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -774,7 +818,7 @@ function callTimeout(){
     <div class="eyebrow">Timeout · ${G.timeouts} left this game</div><h2>Catch your breath</h2>
     <p class="dim">Your line gets 10 energy back. Subs only happen between points or for injuries, so these seven finish the point. The stall count picks up at ${Math.max(1,stallNum())}.</p>
     <div class="lc-list">${G.myLine.map(p=>lineRow(p,true,true)).join('')}</div>
-    <div class="row end"><button class="btn" id="tores" data-primary>Back to it <span class="kbd">Enter</span></button></div></div></div>`);
+    <div class="row end actions"><button class="btn" id="tores" data-primary>Back to it <span class="kbd">Enter</span></button></div></div></div>`);
   on('tores',()=>{G.paused=false;ui.innerHTML='';G.settle=.4});
 }
 function energyBar(id){const e=Math.round(G.en[id]??100),c=e>=70?'hi':e>=40?'mid':'lo';return`<span class="en" title="Energy ${e}"><i class="${c}" style="width:${e}%"></i></span>`}
@@ -798,8 +842,8 @@ function showLineCall(kind){
         <div class="row">${['O','D','F','S'].map(k=>`<button class="btn alt small" data-preset="${k}" ${k==='S'&&!G.lastLine?'disabled':''}>${NAMES[k]}</button>`).join('')}</div></div>
       <p class="dim">${kind==='O'?'You receive the pull.':`You pull to ${esc(G.opp.team.name)}.`} They're sending out ${oppStars.map(p=>`${esc(pname(p))} ${'★'.repeat(starsOf(p))}`).join(' and ')}. Pick seven. Tired legs run slower and jump lower, and bench time brings them back.</p>
       <div class="lc-grid">${ro.map(p=>lineRow(p,sel.has(p.id))).join('')}</div>
-      <div class="row between">
-        <label class="row" for="autol" style="gap:calc(var(--u)*8)"><input type="checkbox" id="autol" ${autoChk?'checked':''}> Let the coach call lines for the rest of this game</label>
+      <div class="row between actions">
+        <label class="row autol" for="autol" style="gap:calc(var(--u)*8)"><input type="checkbox" id="autol" ${autoChk?'checked':''}> <span class="lfull">Let the coach call lines for the rest of this game</span><span class="lshort">Coach calls the rest</span></label>
         <div class="row"><span class="${chosen.length===7?'good':'bad'}">${chosen.length}/7</span><span class="dim">${nh} handler${nh===1?'':'s'} · energy ${avgE}</span>
         <button class="btn" id="lcgo" data-primary ${chosen.length===7?'':'disabled'}>Take the field <span class="kbd">Enter</span></button></div>
       </div></div></div>`);
@@ -1871,7 +1915,7 @@ function startDefense(x,fromPull){
       <button class="choice" data-key="2" data-s="zone"><b><span class="kbd">2</span> Zone</b><span>A cup traps the thrower. ${zoneNote} Weak against good throwers.</span></button>
     </div>
     <div class="ticker" id="ticker" hidden></div>
-    <div class="row end" id="dfoot"></div>
+    <div class="row end actions" id="dfoot"></div>
   </div></div>`;
   // only the first pick counts: no double calls from a double-click or mashing 1 / 2
   let called=false;
@@ -2390,7 +2434,15 @@ function loop(now){
 
 // ---------------------------------------------------------------- screens
 function jersey(t){return`<span class="jersey" aria-hidden="true"><i style="background:${t.c1}"></i><b style="background:${t.c2}"></b></span>`}
-function show(html){ui.innerHTML=html;const f=ui.querySelector('[data-primary]')||ui.querySelector('button');if(f)f.focus({preventScroll:true})}
+// When the same screen is drawn again (picking a player, an upgrade, signing a recruit), stay where you were in it:
+// on a phone those lists scroll.
+const panelKey=p=>p.className+'|'+(p.getAttribute('style')||'')+'|'+((p.querySelector('h2')||{}).textContent||'');
+function show(html){
+  const old=ui.querySelector('.panel'),key=old&&panelKey(old),top=old?old.scrollTop:0;
+  ui.innerHTML=html;
+  const np=ui.querySelector('.panel');if(np&&key&&panelKey(np)===key)np.scrollTop=top;
+  const f=ui.querySelector('[data-primary]')||ui.querySelector('button');if(f)f.focus({preventScroll:true});
+}
 function on(id,fn){const el=document.getElementById(id);if(el)el.addEventListener('click',()=>{SFX.click();fn()})}
 
 function startDemo(){
@@ -2457,7 +2509,7 @@ function showHow(back){
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
     </div>
-    <div class="row end"><button class="btn" id="back" data-primary>Got it <span class="kbd">Enter</span></button></div>
+    <div class="row end actions"><button class="btn" id="back" data-primary>Got it <span class="kbd">Enter</span></button></div>
   </div></div>`);
   on('back',back);
 }
@@ -2488,7 +2540,7 @@ function pregame(o){
     <div class="versus">${side(o.me.team,o.me.ro)}<div class="vs">VS</div>${side(o.opp.team,o.opp.ro,true)}</div>
     <div id="stylepick"></div>
     <p class="conditions">At ${esc(v.name)}, ${esc(v.city)}, ${v.st}. ${G.rain?'Light drizzle':G.pnw?'Overcast':'Clear, sun going down'}. Wind ${G.wind.mph} mph${G.wind.mph>=10?', so hucks will drift':''}. First to ${G.target}, half at ${Math.ceil(G.target/2)}.</p>
-    <div class="row between"><button class="btn alt" id="pback">Back</button><button class="btn" id="pull" data-primary>Line up <span class="kbd">Enter</span></button></div>
+    <div class="row between actions"><button class="btn alt" id="pback">Back</button><button class="btn" id="pull" data-primary>Line up <span class="kbd">Enter</span></button></div>
   </div></div>`);
   showStylePicker(document.getElementById('stylepick'),o.career?'coach':'quick',o.career?'ro':'');
   on('pback',()=>{if(o.back)o.back();else showTitle()});
@@ -2510,7 +2562,7 @@ function quickPost(res,myId,oppId){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*620)">
     <div class="eyebrow">Final</div><h2 class="${res.win?'gold':'bad'}">${res.win?'Win':'Loss'} · ${esc(me.abbr)} ${res.us}–${res.them} ${esc(op.abbr)}</h2>
     ${boxScore(res,quickTeam(myId).ro)}
-    <div class="row between"><button class="btn alt" id="qt">Title</button><button class="btn" id="qr" data-primary>Rematch <span class="kbd">Enter</span></button></div>
+    <div class="row between actions"><button class="btn alt" id="qt">Title</button><button class="btn" id="qr" data-primary>Rematch <span class="kbd">Enter</span></button></div>
   </div></div>`);
   on('qt',showTitle);on('qr',()=>quickPregame(myId,oppId));
 }
@@ -2653,7 +2705,7 @@ function bestLine(ro,kind){
 function canUpgrade(p,a){return p[a]<10&&(ATTR.reduce((t,k)=>t+p[k],0)+1)/ATTR.length<=(p.pot||9.6)+.01}
 function confirmScreen(title,body,yes,onYes,onNo){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*480)"><h2>${esc(title)}</h2><p class="dim">${body}</p>
-    <div class="row between"><button class="btn alt" id="cno" data-primary>Keep it</button><button class="btn" id="cyes">${esc(yes)}</button></div></div></div>`);
+    <div class="row between actions"><button class="btn alt" id="cno" data-primary>Keep it</button><button class="btn" id="cyes">${esc(yes)}</button></div></div></div>`);
   on('cno',onNo);on('cyes',onYes);
 }
 function startCoach(teamId){
@@ -2711,18 +2763,18 @@ function showCoachHub(){
   const sorted=ro.slice().sort((a,b)=>('HCD'.indexOf(a.pos)-'HCD'.indexOf(b.pos))||(ovr(b)-ovr(a)));
   const inO=new Set(CAR.lines.O),inD=new Set(CAR.lines.D);
   const rows=sorted.map(p=>{const ps=S.pstats[p.id],sp=p.sp||0,canSpend=sp>0&&ATTR.some(a=>canUpgrade(p,a)&&sp>=spCost(p[a]));
-    return`<tr class="click" tabindex="0" data-pid="${p.id}"><td class="trunc">${esc(pname(p))}</td><td class="pos">${p.pos}</td><td>${YR[p.grade]||''}</td><td class="n">${ovr(p).toFixed(1)}</td><td class="stars">${'★'.repeat(starsOf(p))}</td><td class="stars ceil">${'★'.repeat(starsAt(p.pot||ovr(p)))}</td><td>${inO.has(p.id)?'<b class="tagO">O</b>':''}${inD.has(p.id)?'<b class="tagD">D</b>':''}</td><td class="n">${ps?`${ps.g}/${ps.a}/${ps.d}`:'–'}</td><td class="n ${canSpend?'gold':'dim'}">${sp}</td></tr>`}).join('');
+    return`<tr class="click" tabindex="0" data-pid="${p.id}"><td class="trunc">${esc(pname(p))}</td><td class="pos">${p.pos}</td><td class="xs">${YR[p.grade]||''}</td><td class="n">${ovr(p).toFixed(1)}</td><td class="stars">${'★'.repeat(starsOf(p))}</td><td class="stars ceil xs">${'★'.repeat(starsAt(p.pot||ovr(p)))}</td><td>${inO.has(p.id)?'<b class="tagO">O</b>':''}${inD.has(p.id)?'<b class="tagD">D</b>':''}</td><td class="n xs">${ps?`${ps.g}/${ps.a}/${ps.d}`:'–'}</td><td class="n ${canSpend?'gold':'dim'}">${sp}</td></tr>`}).join('');
   const cnt=k=>ro.filter(p=>p.pos===k).length;
   let next;
   if(ng){const o=TEAM(ng.opp),oro=rosterOf(ng.opp),star=topStars(oro,1)[0];
     next=`<div class="nextbox"><div class="eyebrow">${esc(ng.label)}</div><div class="big">${ng.home?'vs':'at'} ${esc(o.name)}</div>
       <div class="dim">OVR ${teamRating(oro).toFixed(1)} vs your ${teamRating(ro).toFixed(1)} · Their best: ${esc(pname(star))} ${'★'.repeat(starsOf(star))}</div>
       <div id="stylepick"></div>
-      <div class="row"><button class="btn" id="kplay" data-primary>Play game <span class="kbd">Enter</span></button></div></div>`;
+      <div class="row dt"><button class="btn" id="kplay" data-primary>Play game <span class="kbd">Enter</span></button></div></div>`;
   }else{
     next=`<div class="nextbox"><div class="eyebrow">Season ${CAR.year} complete</div><div class="big">${esc(S.finish||'')}</div>
       <div class="dim">Champion: ${esc(TEAM(S.champ).name)}. ${S.awards.length?S.awards.map(esc).join(', ')+'.':''} Seniors graduate next, then you recruit.</div>
-      <div class="row"><button class="btn" id="koff" data-primary>Start the offseason <span class="kbd">Enter</span></button></div></div>`;
+      <div class="row dt"><button class="btn" id="koff" data-primary>Start the offseason <span class="kbd">Enter</span></button></div></div>`;
   }
   show(`<div class="screen"><div class="panel hub">
     <div class="row between"><div><div class="eyebrow">Head coach · Year ${CAR.year}</div><h2>${esc(t.name)}</h2>
@@ -2730,16 +2782,17 @@ function showCoachHub(){
       <div class="row"><span class="ccbadge" title="Coaching credits: facilities and recruiting">${CAR.cc} CC</span><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
     <div class="hub-grid coach">
       <section class="card">
-        <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing. Click one to spend his.</span></div>
-        <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th>Line</th><th class="n">G/A/D</th><th class="n" title="Skill points to spend">SP</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
+        <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th class="xs">Yr</th><th class="n">OVR</th><th>Now</th><th class="xs">Ceiling</th><th>Line</th><th class="n xs">G/A/D</th><th class="n" title="Skill points to spend">SP</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="dim small">Team OVR ${teamRating(ro).toFixed(1)} · Depth ${depthRating(ro).toFixed(1)} · ${cnt('H')} handlers, ${cnt('C')} cutters, ${cnt('D')} defenders</div>
       </section>
       <section class="card">${next}${seasonBlock()}</section>
     </div>
+    <div class="row end actions ph">${ng?'<button class="btn" id="kplay2">Play game</button>':'<button class="btn" id="koff2">Start the offseason</button>'}</div>
   </div></div>`);
   ui.querySelectorAll('tr[data-pid]').forEach(tr=>{const go=()=>{SFX.click();showCoachPlayer(tr.dataset.pid)};tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}})});
   showStylePicker(document.getElementById('stylepick'),'coach','compact');
-  on('kplay',playCoachGame);on('koff',startOffseason);
+  on('kplay',playCoachGame);on('koff',startOffseason);on('kplay2',playCoachGame);on('koff2',startOffseason);
   on('klines',showLinesEditor);on('kfac',showFacilities);on('khof',showHallOfFame);
   on('kquit',()=>{saveProgram();showTitle()});
 }
@@ -2752,7 +2805,7 @@ function showCoachPlayer(id,renaming){
   const sp=p.sp||0,xp=p.xp||0;
   const rows=ATTR.map(a=>{const v=p[a],c=spCost(v),can=canUpgrade(p,a),afford=sp>=c;
     return`<div class="attr" title="${esc(ATTR_HINT[a])}"><span>${ATTR_NAME[a]}</span><div class="pips">${Array.from({length:10},(_,k)=>`<span class="${k<v?'on':''}"></span>`).join('')}</div><span class="v">${v}</span>
-    <button class="plus" data-up="${a}" ${can&&afford?'':'disabled'} aria-label="Upgrade ${ATTR_NAME[a]} for ${c} of his skill points">${v>=10?'MAX':!can?'CEILING':`+1 · ${c}SP`}</button></div>`}).join('');
+    <button class="plus" data-up="${a}" ${can&&afford?'':'disabled'} aria-label="Upgrade ${ATTR_NAME[a]} for ${c} of his skill points">${v>=10?'MAX':!can?'CEILING':`+1 · ${c}SP`}</button><span class="ahint dim">${esc(ATTR_HINT[a])}</span></div>`}).join('');
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*620)">
     <div class="row between"><div><div class="eyebrow">#${p.num} · ${POS[p.pos]} · ${GRADE[p.grade]||''}</div>${renaming?`<div class="rename">
         <label for="rnf">First<input id="rnf" maxlength="14" value="${esc(p.first)}" autocomplete="off"></label>
@@ -2765,7 +2818,7 @@ function showCoachPlayer(id,renaming){
     ${rows}
     <p class="dim small">${atCeil?'He has reached his ceiling. Skill points can’t take him further.':'His skill points only go to him. Each upgrade adds one point; costs rise with the rating and stop at his ceiling.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
     <div class="career"><b>Career</b> <span>${careerLine(lifeOf(p))}</span><span class="dim">${lifeOf(p).titles} title${lifeOf(p).titles===1?'':'s'}${lifeOf(p).honors.length?' · '+lifeOf(p).honors.map(esc).join(' · '):''} · Hall of Fame: ${Math.min(legacy(lifeOf(p)),HOF_BAR)} / ${HOF_BAR} legacy points</span></div>
-    <div class="row between"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button></div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
+    <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button></div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
   </div></div>`);
   ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;saveProgram();SFX.level();showCoachPlayer(p.id)}}));
   on('pprev',()=>showCoachPlayer(list[(i-1+list.length)%list.length].id));
@@ -2786,18 +2839,20 @@ function showLinesEditor(){
     const nh=k=>ro.filter(p=>L[k].has(p.id)&&p.pos==='H').length;
     show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*760)">
       <div class="row between"><div><div class="eyebrow">Lines</div><h2>Set your O-line and D-line</h2></div>
-        <div class="row"><button class="btn alt small" id="bo">Best O-line</button><button class="btn alt small" id="bd">Best D-line</button><button class="btn alt small" id="lcancel">Cancel</button><button class="btn small" id="lsave" data-primary>Save lines</button></div></div>
+        <div class="row"><button class="btn alt small" id="bo">Best O-line</button><button class="btn alt small" id="bd">Best D-line</button><button class="btn alt small dt" id="lcancel">Cancel</button><button class="btn small dt" id="lsave" data-primary>Save lines</button></div></div>
       <p class="dim small"><span class="${L.O.size===7?'good':'bad'}">O-line ${L.O.size}/7</span> (${nh('O')} handlers) · <span class="${L.D.size===7?'good':'bad'}">D-line ${L.D.size}/7</span> (${nh('D')} handlers). Line calls start from these. Anyone hurt or low on energy gets swapped for the best fresh sub, and you can still change any line before a point. A player can be on both lines, but he'll tire.</p>
-      <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Stars</th><th class="n">OFF</th><th class="n">DEF</th><th class="n">STA</th><th>O-line</th><th>D-line</th></tr></thead><tbody>
-      ${ro.map(p=>`<tr><td class="trunc">#${p.num} ${esc(pname(p))}</td><td class="pos">${p.pos}</td><td class="stars">${'★'.repeat(starsOf(p))}</td><td class="n">${offScore(p).toFixed(1)}</td><td class="n">${defScore(p).toFixed(1)}</td><td class="n">${p.sta}</td>
+      <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th class="xs">Stars</th><th class="n">OFF</th><th class="n">DEF</th><th class="n">STA</th><th>O-line</th><th>D-line</th></tr></thead><tbody>
+      ${ro.map(p=>`<tr><td class="trunc">#${p.num} ${esc(pname(p))}</td><td class="pos">${p.pos}</td><td class="stars xs">${'★'.repeat(starsOf(p))}</td><td class="n">${offScore(p).toFixed(1)}</td><td class="n">${defScore(p).toFixed(1)}</td><td class="n">${p.sta}</td>
         <td><button class="tog o ${L.O.has(p.id)?'on':''}" data-l="O" data-id="${p.id}" aria-pressed="${L.O.has(p.id)}">O</button></td><td><button class="tog d ${L.D.has(p.id)?'on':''}" data-l="D" data-id="${p.id}" aria-pressed="${L.D.has(p.id)}">D</button></td></tr>`).join('')}
       </tbody></table>
+      <div class="row end actions ph"><button class="btn alt" id="lcancel2">Cancel</button><button class="btn" id="lsave2">Save lines</button></div>
     </div></div>`);
     ui.querySelectorAll('.tog').forEach(b=>b.addEventListener('click',()=>{const set=L[b.dataset.l],id=b.dataset.id;if(set.has(id))set.delete(id);else if(set.size<7)set.add(id);else return;SFX.click();render();const nb=ui.querySelector(`.tog[data-l="${b.dataset.l}"][data-id="${id}"]`);nb&&nb.focus()}));
     on('bo',()=>{L.O=new Set(bestLine(ro,'O').map(p=>p.id));render()});
     on('bd',()=>{L.D=new Set(bestLine(ro,'D').map(p=>p.id));render()});
     on('lcancel',showCoachHub);
-    on('lsave',()=>{CAR.lines={O:[...L.O],D:[...L.D]};saveProgram();showCoachHub()});
+    const save=()=>{CAR.lines={O:[...L.O],D:[...L.D]};saveProgram();showCoachHub()};
+    on('lsave',save);on('lsave2',save);on('lcancel2',showCoachHub);
   };
   render();
 }
@@ -2809,7 +2864,7 @@ function showFacilities(){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*820)">
     <div class="row between"><div><div class="eyebrow">Facilities</div><h2>Build the program</h2></div><span class="ccbadge">${CAR.cc} CC</span></div>
     <div class="fac-grid">${cards}</div>
-    <div class="row end"><button class="btn" id="fback" data-primary>Back</button></div></div></div>`);
+    <div class="row end actions"><button class="btn" id="fback" data-primary>Back</button></div></div></div>`);
   ui.querySelectorAll('[data-fac]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.fac,c=facCost(CAR.fac[k]);if(CAR.cc>=c&&CAR.fac[k]<5){CAR.cc-=c;CAR.fac[k]++;saveProgram();SFX.level();showFacilities()}}));
   on('fback',showCoachHub);
 }
@@ -2848,7 +2903,7 @@ function coachGameEnd(res){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*780)">
     <div class="eyebrow">${esc(ng.label)}</div>
     <h2 class="${res.win?'gold':'bad'}">${res.forfeit?'Forfeit':res.win?'Win':'Loss'} · ${esc(me.abbr)} ${res.us}–${res.them} ${esc(op.abbr)}</h2>
-    <div class="two">
+    <div class="two post">
       <div>${boxScore(res,ro)}</div>
       <div class="card">
         <h3>Coaching credits</h3>
@@ -2858,7 +2913,7 @@ function coachGameEnd(res){
         <div class="small">${earned.length?earned.sort((a,b)=>b.got-a.got).map(x=>`${esc(pname(x.p))} +${x.got} <span class="dim">(${x.p.sp} to spend)</span>`).join('<br>'):'<span class="dim">Nobody earned a new point this game.</span>'}</div>
       </div>
     </div>
-    <div class="row end"><button class="btn" id="khub" data-primary>Back to the program <span class="kbd">Enter</span></button></div>
+    <div class="row end actions"><button class="btn" id="khub" data-primary>Back to the program <span class="kbd">Enter</span></button></div>
   </div></div>`);
   on('khub',showCoachHub);
 }
@@ -2922,7 +2977,7 @@ function showRecruiting(){
       return`<tr class="${on?'me':''}"><td class="trunc">${esc(pname(p))}</td><td class="pos">${p.pos}</td><td class="stars">${'★'.repeat(starsOf(p))}</td><td class="stars">${ceil(p)}</td><td class="small">${top(p)}</td><td class="n">${p.cost} CC</td>
         <td><button class="btn small ${on?'':'alt'}" data-sign="${p.id}" ${can?'':'disabled'}>${on?'Signed':'Sign'}</button></td></tr>`}).join('')}
     </tbody></table>
-    <div class="row between"><span>${O.signed.length}/${O.open} signed · Next year's roster: ${cnt('H')} H, ${cnt('C')} C, ${cnt('D')} D</span>
+    <div class="row between actions"><span>${O.signed.length}/${O.open} signed · Next year's roster: ${cnt('H')} H, ${cnt('C')} C, ${cnt('D')} D</span>
       <button class="btn" id="rdone" data-primary>Finish recruiting <span class="kbd">Enter</span></button></div>
   </div></div>`);
   ui.querySelectorAll('[data-sign]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.sign,i=O.signed.indexOf(id);if(i>=0)O.signed.splice(i,1);else O.signed.push(id);SFX.click();saveProgram();showRecruiting()}));
@@ -2973,7 +3028,7 @@ function finishRecruiting(){
     <h3>New faces</h3>
     <div class="small">${signed.map(p=>`${esc(pname(p))} (${p.pos}, recruit)`).concat(walk.map(p=>`${esc(pname(p))} (${p.pos}, walk-on)`)).join('<br>')||'No new players.'}</div>
     <p class="dim small">Boosters chipped in 2 CC. Returning players keep their unspent skill points. Check your lines: graduates were taken off them.</p>
-    <div class="row end"><button class="btn" id="rhub" data-primary>To the new season <span class="kbd">Enter</span></button></div>
+    <div class="row end actions"><button class="btn" id="rhub" data-primary>To the new season <span class="kbd">Enter</span></button></div>
   </div></div>`);
   on('rhub',showCoachHub);
 }
@@ -2983,6 +3038,8 @@ function fit(){
   const r=wrap.getBoundingClientRect(),vh=H-CROP; // on a phone the top of the sky is trimmed off
   const s=Math.max(.2,Math.min(r.width/W,r.height/vh));SCALE=s;
   frame.style.width=Math.floor(W*s)+'px';frame.style.height=Math.floor(vh*s)+'px';frame.style.setProperty('--u',s+'px');
+  // menus on a phone use a bigger unit than the field: about one screen pixel per design pixel
+  frame.style.setProperty('--mu',(PHONE?Math.max(1,Math.min(1.2,s*1.4)):s)+'px');
   if(CROP){cvs.style.height=Math.round(H*s)+'px';cvs.style.marginTop=-Math.round(CROP*s)+'px'}else{cvs.style.height='';cvs.style.marginTop=''}
 }
 window.addEventListener('resize',()=>{detectDevice();fit()});

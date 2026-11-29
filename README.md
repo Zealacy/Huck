@@ -46,4 +46,6 @@ The game notices a touch screen on its own: a phone or tablet starts with touch 
 | TIMEOUT (top right) | Timeout (two per game) |
 | II (top left) | Pause; sound on or off is in the pause menu |
 
-The camera keeps the thrower a little farther from the left edge on touch screens so the buttons don't cover his dump. The menus still use the laptop layout for now.
+The camera keeps the thrower a little farther from the left edge on touch screens so the buttons don't cover his dump.
+
+On a phone the menus get their own layout: bigger text, every button at least 44 pixels tall, panels that fill the screen and scroll, and the main button (Line up, Take the field, Save lines, Finish recruiting...) pinned to the bottom so it's always in reach. Wide tables drop their least useful columns (the roster keeps name, position, OVR, stars, line and skill points), the coach hub shows the next game first, and picking a player or buying an upgrade keeps your place in the list. Tablets keep the laptop layout but get the same 44-pixel buttons and the pinned main button. On any touch screen the player screen also spells out what each rating does, since there's no mouse to hover.
