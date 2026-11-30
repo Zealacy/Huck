@@ -333,7 +333,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 38 · Nov 30';
+const VERSION='Version 39 · Nov 30';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1799,6 +1799,9 @@ function resetChases(){
 }
 // Easter egg: Kangmin Kim of South Eugene never hangs on to it in the end zone. Anywhere else he's normal.
 function endZoneHands(p,team){return!(team&&team.id==='seh'&&(p.first+p.last).toLowerCase().replace(/[^a-z]/g,'')==='kangminkim')}
+// Easter egg: with Sammy Parsons on your roster, Palo Alto never gets its winning point (anything short of it is
+// fair game), so you always beat them in the end.
+function sammyHolds(){return!!(G&&G.opp&&G.opp.team.id==='pal'&&G.me.team.id!=='pal'&&G.score[1]+1>=G.target&&G.me.ro.some(p=>(p.first+p.last).toLowerCase().replace(/[^a-z]/g,'')==='sammyparsons'))}
 function doCatch(e,f,label){
   const thrEnt=G.off[f.thrower];
   G.flight=null;resetChases();
@@ -1971,7 +1974,7 @@ function simDefense(startX,fromPull,scheme){
   let p=.5+(oOff-mDef)*.075+(1-(startX-20)/70)*.2;
   if(scheme==='zone')p+=(oThr-5.5)*.05-(G.wind.mph-7)*.014;
   p=clamp(p,.12,.9);
-  const scored=Math.random()<p;
+  const scored=Math.random()<p&&!sammyHolds();
   const T=G.opp.team.name;
   const byO=a=>wpick(a,q=>Math.pow(ovr(q),2.2));
   const handlers=oR.filter(q=>q.pos==='H');
