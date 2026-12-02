@@ -298,6 +298,12 @@ html.touch .ahint{display:block;grid-column:1/-1;font-size:calc(var(--u)*12);mar
 .panel.long{padding-bottom:0}
 .panel.long>:last-child:not(.actions){margin-bottom:calc(var(--u)*18)}
 .panel.long>.actions{position:sticky;bottom:0;z-index:3;background:var(--panel);margin:0 calc(var(--u)*-22);padding:calc(var(--u)*8) calc(var(--u)*22) calc(var(--u)*12);box-shadow:0 calc(var(--u)*-2) 0 var(--panel-2)}
+/* settings */
+.seg{display:flex;flex-wrap:wrap;gap:calc(var(--u)*8)}
+.setrow{display:flex;flex-direction:column;gap:calc(var(--u)*6);padding-bottom:calc(var(--u)*10);border-bottom:calc(var(--u)*2) solid var(--panel-2)}
+.dyn{display:flex;align-items:center;gap:calc(var(--u)*10)}
+.meter{flex:1;max-width:calc(var(--u)*320);height:calc(var(--u)*10);position:relative;background:linear-gradient(90deg,var(--sea),var(--gold),var(--red))}
+.meter i{position:absolute;top:calc(var(--u)*-5);bottom:calc(var(--u)*-5);width:calc(var(--u)*4);margin-left:calc(var(--u)*-2);background:var(--chalk);box-shadow:0 0 0 calc(var(--u)*2) var(--ink)}
 /* the title's second row, save codes, install steps */
 .menu2{display:flex;gap:calc(var(--u)*10);flex-wrap:wrap;justify-content:center}
 textarea.code{font-family:ui-monospace,"Courier New",monospace;font-size:calc(var(--u)*12);line-height:1.3;background:var(--ink);color:var(--chalk);border:calc(var(--u)*2) solid var(--line);
@@ -333,7 +339,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 39 · Nov 30';
+const VERSION='Version 40 · Dec 2';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -455,6 +461,39 @@ function setAutoLines(v){AUTO_LINES=v;try{localStorage.setItem('pacific-huck-aut
 
 // ---------------------------------------------------------------- audio
 let AC=null,muted=false;
+
+// ---------------------------------------------------------------- settings and difficulty
+// Settings live in this browser: difficulty and sound here, coach-called lines and the quick-game offense style in
+// their own keys (from before there was a settings screen).
+// Difficulty is one number, L: Easy -1, Normal 0 (the game as it was built), Hard +1. Dynamic starts at 0 and moves
+// a step after every point, up when you win it and further down when you lose it, so it settles where you win a
+// little more than half your points; it carries over from game to game. L is locked in when a game starts. It
+// scales how well their players play (every rating they use on the field, so the open dots stay honest about it),
+// how often their drives finish, how often the mark gets a hand on your throws, how true your throws fly and how
+// often your receivers drop it.
+const SETTINGS_KEY='pacific-huck-settings',DYN_MAX=1.2;
+const DIFFS={
+  easy:{name:'Easy',L:-1,note:'Their players are a step slower, react later and win fewer contests. The mark gets a hand on fewer throws, your throws fly truer, drops are rarer, and their drives come up short more often.'},
+  normal:{name:'Normal',L:0,note:'The game as it was built.'},
+  hard:{name:'Hard',L:1,note:'Sharper defenders who close faster and win more contests, a mark that gets more hands on throws, a little less room for error on your throws, and drives that finish more often.'},
+  dynamic:{name:'Dynamic',note:'Starts at Normal and moves after every point: win points and it gets tougher, lose them and it eases off, settling where you win a few more points than you lose. It remembers where you left off, game to game.'},
+};
+const SET={diff:'normal',dyn:0,muted:false};
+try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted}catch(e){}
+muted=SET.muted;
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(SET))}catch(e){}}
+const diffL=()=>G&&G.diff?G.diff.L:0;
+const oppBoost=L=>L>=0?1.1*L:1.4*L; // rating points added to every opponent's on-field ratings
+const diffWord=L=>L<=-.7?'like Easy':L<=-.25?'between Easy and Normal':L<.25?'like Normal':L<.7?'between Normal and Hard':L<=1.05?'like Hard':'a notch past Hard';
+const diffLabel=d=>!d?'':d.mode==='dynamic'?`Dynamic, playing ${diffWord(d.L)} right now`:DIFFS[d.mode].name;
+// after each point on Dynamic: a step up for a point you win, a bigger one down for a point you lose, and an extra
+// nudge when the game is getting lopsided
+function adaptDifficulty(won){
+  const d=G&&G.diff;if(!d||d.mode!=='dynamic')return;
+  const m=G.score[0]-G.score[1];
+  d.L=clamp(d.L+(won?.06+(m>=3?.04:0):-.08-(m<=-3?.04:0)),-DYN_MAX,DYN_MAX);
+  SET.dyn=d.L;saveSettings();
+}
 function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){
   const a=audio();if(!a||muted)return;
@@ -511,7 +550,7 @@ window.addEventListener('keydown',e=>{
   if(k==='t'){callTimeout();return}
   if((k==='q'||k==='e')&&G&&!G.demo&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
     const want=k==='q'?-1:1;G.lean=G.lean===want?0:want;beep(G.lean?520:380,.04,'square',.02);return}
-  if(k==='m'){muted=!muted;flashNote(muted?'Sound off':'Sound on');return}
+  if(k==='m'){muted=!muted;SET.muted=muted;saveSettings();flashNote(muted?'Sound off':'Sound on');return}
   if((k==='escape'||k==='p')&&G&&!G.demo&&G.phase!=='over'&&G.phase!=='idle'){e.preventDefault();togglePause();return}
   if(k==='enter'){const b=ui.querySelector('[data-primary]');if(b&&!b.disabled){e.preventDefault();b.click()}return}
   if(k==='1'||k==='2'){const b=ui.querySelector(`[data-key="${k}"]`);if(b&&!b.disabled&&!b.closest('[hidden]')){e.preventDefault();b.click()}}
@@ -636,12 +675,13 @@ function updatePad(){
 let G=null;
 
 // Tired players are slower, jump lower and lose a step on D. Hands and throws fade less.
-function effective(b,en){
-  const e=clamp(en??100,0,100)/100,f=.72+.28*e,g=.85+.15*e,h=.9+.1*e;
-  return Object.assign({},b,{spd:b.spd*f,jmp:b.jmp*f,def:b.def*f,hnd:b.hnd*g,thr:b.thr*h,base:b});
+// boost: the difficulty's shift to an opponent's ratings for this game
+function effective(b,en,boost){
+  const e=clamp(en??100,0,100)/100,f=.72+.28*e,g=.85+.15*e,h=.9+.1*e,k=boost||0,adj=v=>k?clamp(v+k,.5,11):v;
+  return Object.assign({},b,{spd:adj(b.spd*f),jmp:adj(b.jmp*f),def:adj(b.def*f),hnd:adj(b.hnd*g),thr:adj(b.thr*h),base:b});
 }
 function mkEnt(b,side,idx,meId){
-  const p=effective(b,G.en[b.id]);
+  const p=effective(b,G.en[b.id],side==='def'?oppBoost(diffL()):0);
   return{p,side,idx,x:0,y:0,vx:0,vy:0,tx:0,ty:0,state:'stack',timer:0,hist:[],bite:0,chaseDelay:0,anim:Math.random()*4,face:1,
     speed:6+p.spd*.38,slot:0,lane:p.pos==='H'?'H':'C',isMe:!!meId&&p.id===meId};
 }
@@ -664,6 +704,8 @@ function newMatch(o){
   G.oppCol=colorClose(me.team.c1,opp.team.c1)?{j:'#ece6d6',s:opp.team.c1}:{j:opp.team.c1,s:opp.team.c2};
   G.savedLines=o.savedLines||null;G.cond=o.cond||1;
   G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&AUTO_LINES;G.lastLine=null;G.toasts=[];
+  // the difficulty is locked in for this game (Dynamic starts from wherever it was left)
+  G.diff=G.demo?null:{mode:SET.diff,L:SET.diff==='dynamic'?SET.dyn:DIFFS[SET.diff].L};
   for(const p of me.ro.concat(opp.ro))G.en[p.id]=100;
   for(const p of me.ro)G.stats[p.id]={g:0,a:0,c:0,ct:0,to:0,d:0};
   G.myLine=coachPick(me.ro,'O');G.oppLine=coachPick(opp.ro,'D');
@@ -723,7 +765,7 @@ function maybeInjury(e,chance){
   const sub=bench.sort((a,b)=>sc(b)-sc(a))[0];
   G.hurt[hurtP.id]=2;G.en[hurtP.id]=Math.max(0,G.en[hurtP.id]-25);
   line[line.indexOf(hurtP)]=sub;
-  e.p=effective(sub,G.en[sub.id]);e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
+  e.p=effective(sub,G.en[sub.id],e.side==='def'?oppBoost(diffL()):0);e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
   G.pp[sub.id]=(G.pp[sub.id]||0)+1;
   toast(hurtP.id===G.meId?`You're shaken up. ${pname(sub)} subs in for you.`:`Injury sub (${mine?G.me.team.abbr:G.opp.team.abbr}): ${pname(sub)} in for ${pname(hurtP)}`);
 }
@@ -749,7 +791,7 @@ const bendAt=(b,s)=>s>0&&s<1?2*s*(1-s)*b.k:0;
 // How far off target a throw can land (yards): bad throwers spray it, good ones put it on a dime.
 function throwErr(thr,d,type){
   const e=d*(type==='flat'?(.075-thr*.0065):(.12-thr*.009));
-  return e*(G&&stallNum()>=8?1.5:1);
+  return e*(G&&stallNum()>=8?1.5:1)*(1+.15*diffL());
 }
 const huckRange=t=>46+t*2.9;
 
@@ -1697,7 +1739,7 @@ function throwDisc(type,ax,ay,ai){
   const relIn=Math.abs(angDiff(bend.rel,G.markAng))<.8,straightIn=Math.abs(angDiff(bend.straight,G.markAng))<.8;
   // straight through the wedge: full hand-block chance. Bent around it: much lower. Released into it: full.
   if((relIn||straightIn)&&G.markerSet&&d>3){
-    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25);
+    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*(1+.35*diffL());
     if(Math.random()<pb){
       G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=0;
       turnover({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h});
@@ -1787,7 +1829,7 @@ function updateFlight(dt){
     if(by&&Math.random()<pD){faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':late?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(late)maybeInjury(by,.05);return}
     // he won the position battle; now he just has to hang on
     // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck or a layout make them likelier
-    const miss=.05-c.e.p.hnd*.005+(late?.15:0)+(pD>.3?.05:0)+(huck?.03:0);
+    const miss=(.05-c.e.p.hnd*.005+(late?.15:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL());
     const pc=1-clamp(miss*.5,.006,.33);
     if(Math.random()<pc){doCatch(c.e,f,late?'LAYOUT!':null);if(late)maybeInjury(c.e,.05)}
     else turnover({label:'DROP',x,y,kind:'drop',recv:c.e,f});
@@ -1974,6 +2016,7 @@ function simDefense(startX,fromPull,scheme){
   let p=.5+(oOff-mDef)*.075+(1-(startX-20)/70)*.2;
   if(scheme==='zone')p+=(oThr-5.5)*.05-(G.wind.mph-7)*.014;
   p=clamp(p,.12,.9);
+  p=clamp(p+.04*diffL(),.08,.92); // on top of their ratings, which the difficulty already moved
   const scored=Math.random()<p&&!sammyHolds();
   const T=G.opp.team.name;
   const byO=a=>wpick(a,q=>Math.pow(ovr(q),2.2));
@@ -2039,6 +2082,7 @@ function finishDefense(res){
   }
 }
 function afterPoint(){
+  adaptDifficulty(G.nextReceiver===1); // nextReceiver is 1 after a point you scored
   endPointFatigue();
   const t=G.target;
   if(G.score[0]>=t||G.score[1]>=t){endMatch();return}
@@ -2069,6 +2113,7 @@ function togglePause(){
   G.paused=true;
   ui.innerHTML=`<div class="screen"><div class="panel" style="align-items:stretch;min-width:calc(var(--u)*320)">
     <div class="eyebrow">Paused</div><h2>${esc(G.me.team.abbr)} ${G.score[0]} – ${G.score[1]} ${esc(G.opp.team.abbr)}</h2>
+    <p class="small dim">Difficulty: ${diffLabel(G.diff)}. It's locked until this game is over.</p>
     <button class="btn" data-primary id="resume">Resume <span class="kbd">Esc</span></button>
     <button class="btn alt" id="pauto">Coach calls lines: ${G.autoLines?'On':'Off'}</button>
     <button class="btn alt" id="psnd">Sound: ${muted?'Off':'On'}</button>
@@ -2076,7 +2121,7 @@ function togglePause(){
     <button class="btn alt" id="pquit">${G.career?'Forfeit this game':'Quit to title'}</button></div></div>`;
   document.getElementById('resume').addEventListener('click',togglePause);
   document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;setAutoLines(G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
-  document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
+  document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;SET.muted=muted;saveSettings();e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
   document.getElementById('phow').addEventListener('click',()=>showHow(()=>{G.paused=false;togglePause()}));
   document.getElementById('pquit').addEventListener('click',()=>{
     if(G.career){G.phase='over';const res={us:G.score[0],them:Math.max(G.target,G.score[1]),win:false,stats:G.stats,pp:G.pp,forfeit:true};G.paused=false;clearTimers();G.onEnd&&G.onEnd(res)}
@@ -2505,7 +2550,7 @@ function showTitle(){
       <button class="btn alt" id="quick">Quick game</button>
       <button class="btn alt" id="how">How to play</button>
     </div>
-    <div class="menu2"><button class="btn alt small" id="codes">Save codes</button>${canInstall()?`<button class="btn alt small" id="inst">${touchUI||PHONE?'Add to Home Screen':'Install app'}</button>`:''}</div>
+    <div class="menu2"><button class="btn alt small" id="sett">Settings</button><button class="btn alt small" id="codes">Save codes</button>${canInstall()?`<button class="btn alt small" id="inst">${touchUI||PHONE?'Add to Home Screen':'Install app'}</button>`:''}</div>
     <p class="foot">${touchUI?'Touch the field to aim, lift to throw.':'Built for laptops: mouse or trackpad to aim, keyboard for the rest. <span class="kbd">M</span> mutes.'} · ${VERSION}</p>
   </div></div>`);
   on('contk',()=>{CAR=K;saveProgram();showCoachHub()}); // saving keeps anything a load filled in (an old save's first JV)
@@ -2514,6 +2559,7 @@ function showTitle(){
   on('quick',()=>showTeamPick('Quick game','Pick your team',null,id=>showTeamPick('Quick game','Pick the opponent',id,opp=>quickPregame(id,opp))));
   on('how',()=>showHow(showTitle));
   on('codes',()=>showSaveCodes(showTitle));
+  on('sett',()=>showSettings(showTitle));
   on('inst',()=>{if(installEvt){const e=installEvt;installEvt=null;e.prompt();Promise.resolve(e.userChoice).then(()=>{if(onTitle())showTitle()}).catch(()=>{})}else showInstall(showTitle)});
 }
 function showHow(back){
@@ -2550,6 +2596,7 @@ function showHow(back){
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
+        <li>Settings on the main menu: difficulty (Easy, Normal, Hard, or Dynamic, which adjusts after every point to how you're doing), sound, coach-called lines and offense styles. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
     </div>
@@ -2583,6 +2630,7 @@ function pregame(o){
     <div class="eyebrow">${esc(o.label||'Quick game')}</div>
     <div class="versus">${side(o.me.team,o.me.ro)}<div class="vs">VS</div>${side(o.opp.team,o.opp.ro,true)}</div>
     <div id="stylepick"></div>
+    <p class="small dim">Difficulty: ${diffLabel(G.diff)}. Change it in Settings on the main menu, before a game.</p>
     <p class="conditions">At ${esc(v.name)}, ${esc(v.city)}, ${v.st}. ${G.rain?'Light drizzle':G.pnw?'Overcast':'Clear, sun going down'}. Wind ${G.wind.mph} mph${G.wind.mph>=10?', so hucks will drift':''}. First to ${G.target}, half at ${Math.ceil(G.target/2)}.</p>
     <div class="row between actions"><button class="btn alt" id="pback">Back</button><button class="btn" id="pull" data-primary>Line up <span class="kbd">Enter</span></button></div>
   </div></div>`);
@@ -2904,6 +2952,39 @@ function showSaveCodes(back,msg){
     if(cur)confirmScreen('Load this program?',`This replaces your ${esc(TEAM(cur.teamId).name)} program (year ${cur.year}) with ${esc(TEAM(c.teamId).name)} (year ${c.year}).`,'Load it',go,()=>showSaveCodes(back));
     else go();
   });
+}
+// Settings, from the main menu. Difficulty can't change in the middle of a game (and the main menu is only reachable
+// between games, but the lock is checked here too).
+function showSettings(back){
+  const locked=!!(G&&!G.demo&&G.phase!=='over');
+  const K=CAR&&CAR.mode==='coach'?CAR:loadCoach();
+  if(K&&!CAR)CAR=K; // the program's offense style is saved on the program
+  const d=SET.diff,onoff=v=>v?'On':'Off';
+  show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*720)">
+    <div class="eyebrow">Main menu</div><h2>Settings</h2>
+    <section class="setrow">
+      <h3>Difficulty</h3>
+      <div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-diff="${k}" aria-pressed="${k===d}" ${locked?'disabled':''}>${DIFFS[k].name}</button>`).join('')}</div>
+      <p class="small">${DIFFS[d].note}</p>
+      ${d==='dynamic'?`<div class="dyn"><span class="small dim">Easy</span><div class="meter" role="img" aria-label="Dynamic difficulty: ${diffWord(SET.dyn)}"><i style="left:${Math.round((SET.dyn+DYN_MAX)/(2*DYN_MAX)*100)}%"></i></div><span class="small dim">Hard</span></div>
+        <div class="row"><span class="small">Right now it plays ${diffWord(SET.dyn)}.</span>${Math.abs(SET.dyn)>.01&&!locked?'<button class="btn alt small" id="dynreset">Start it over at Normal</button>':''}</div>`:''}
+      <p class="small ${locked?'gold':'dim'}">${locked?"Locked until this game is over.":"Locked in when a game starts, so it can't change in the middle of one."}</p>
+    </section>
+    <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
+      <p class="small dim">${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
+    <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${AUTO_LINES}">${onoff(AUTO_LINES)}</button></div>
+      <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
+    <section class="setrow"><h3>Quick game offense</h3><div id="squick"></div></section>
+    ${K?`<section class="setrow"><h3>${esc(TEAM(K.teamId).name)} offense (head coach)</h3><div id="scoach"></div></section>`:''}
+    <div class="row end actions"><button class="btn" id="sback" data-primary>Done</button></div>
+  </div></div>`);
+  ui.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{if(locked)return;SET.diff=b.dataset.diff;saveSettings();SFX.click();showSettings(back)}));
+  on('dynreset',()=>{SET.dyn=0;saveSettings();showSettings(back)});
+  on('ssnd',()=>{muted=!muted;SET.muted=muted;saveSettings();showSettings(back)});
+  on('sauto',()=>{setAutoLines(!AUTO_LINES);showSettings(back)});
+  showStylePicker(document.getElementById('squick'),'quick','');
+  if(K)showStylePicker(document.getElementById('scoach'),'coach','compact');
+  on('sback',back);
 }
 function confirmScreen(title,body,yes,onYes,onNo){
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*480)"><h2>${esc(title)}</h2><p class="dim">${body}</p>
@@ -3297,7 +3378,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k)};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w)};
 })();
 </script>
 </body>
