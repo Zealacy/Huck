@@ -17,6 +17,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
 <style>
+/* Digits in body text: Pixelify Sans draws its 5 like an S, so the ten digits come from VT323 (by Peter Hull, SIL Open
+   Font License 1.1), scaled to Pixelify's capitals, embedded here and limited to 0-9 so every letter, line height and
+   alignment stays Pixelify's. */
+@font-face{font-family:"Huck Digits";font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0030-0039;size-adjust:130%;
+  src:url(data:font/woff2;base64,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) format("woff2")}
 /* Layout: one arcade screen. A 16:9 pixel field scaled to fit the window, with chunky menus floating over it. Single dark look by choice. */
 :root{
   --night:#14202e;
@@ -35,7 +40,7 @@
   --scrim:rgba(11,18,26,.82);
   --shadow:rgba(0,0,0,.4);
   --font-display:"Silkscreen","Courier New",monospace;
-  --font-body:"Pixelify Sans","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"Huck Digits","Pixelify Sans","Trebuchet MS",system-ui,sans-serif;
   color-scheme:dark;
 }
 html,body{height:100%}
@@ -155,6 +160,8 @@ tr.me td{background:var(--panel-2);color:var(--gold)}
 .pips{display:grid;grid-template-columns:repeat(10,1fr);gap:calc(var(--u)*2);height:calc(var(--u)*12)}
 .pips span{background:var(--panel-2)}
 .pips span.on{background:var(--sea)}
+.pips span.room{background:var(--panel-2);box-shadow:inset 0 0 0 calc(var(--u)*1) var(--sea)}
+.pips span.past{background:var(--night);opacity:.55}
 .attr .v{font-family:var(--font-display);text-align:right}
 .plus{font-family:var(--font-display);font-size:calc(var(--u)*11);background:var(--gold);color:var(--ink);border:0;padding:calc(var(--u)*4) calc(var(--u)*4);cursor:pointer;white-space:nowrap}
 .plus[disabled]{background:var(--panel-2);color:var(--dim);cursor:not-allowed}
@@ -339,7 +346,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 40 · Dec 2';
+const VERSION='Version 41 · Dec 3';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -416,7 +423,28 @@ function shapeTier(p,tier,r){
   while(ovr(p)>hi&&guard++<80){const c=ATTR.filter(a=>p[a]>1);p[pick(c,r)]--}
   while(ovr(p)<lo&&guard++<160){const c=ATTR.filter(a=>p[a]<10);if(!c.length)break;p[pick(c,r)]++}
 }
-function setPot(p,r){p.pot=Math.max(ovr(p),Math.min(TIER_POT[p.tier||0],ovr(p)+.3+r()*1.4))}
+// (the per-skill split draws its own random numbers, so seeded rosters come out exactly as they did before ceilings)
+function setPot(p,r){setCaps(p,Math.max(ovr(p),Math.min(TIER_POT[p.tier||0],ovr(p)+.3+r()*1.4)))}
+// Potential is per skill: every rating has its own ceiling (p.cap[a]), and his overall ceiling (p.pot, what the
+// ceiling stars show) is their average. The headroom between where he is and that overall ceiling is handed out a
+// point at a time, mostly to what his position leans on: handlers' throws, cutters' speed and hands, defenders'
+// defense. No skill's ceiling goes past 10 or below where he already is.
+const CAP_W={H:{thr:3,hnd:2,spd:1,sta:1,def:.6,jmp:.6},C:{spd:3,hnd:2,jmp:1.6,sta:1,thr:.8,def:.6},D:{def:3,spd:2,jmp:1.6,sta:1,hnd:.6,thr:.5}};
+function setCaps(p,pot,r=Math.random,roundUp=false){
+  const cap={};for(const a of ATTR)cap[a]=p[a];
+  const pts=pot*ATTR.length-ATTR.reduce((t,a)=>t+p[a],0);
+  let room=Math.max(0,roundUp?Math.ceil(pts-1e-6):Math.round(pts));
+  const w=CAP_W[p.pos]||CAP_W.C;
+  while(room>0){
+    const open=ATTR.filter(a=>cap[a]<10);if(!open.length)break;
+    let t=r()*open.reduce((n,a)=>n+w[a],0),a=open[open.length-1];
+    for(const o of open){t-=w[o];if(t<=0){a=o;break}}
+    cap[a]++;room--;
+  }
+  p.cap=cap;p.pot=ATTR.reduce((t,a)=>t+cap[a],0)/ATTR.length;
+}
+const capOf=(p,a)=>p.cap?p.cap[a]:10;
+const capsOK=p=>!!p.cap&&ATTR.every(a=>Number.isInteger(p.cap[a])&&p.cap[a]>=1&&p.cap[a]<=10); // a save's ceilings must be real
 function genRoster(r,prestige,elite){
   const used=new Set();
   const n5=elite?1:(prestige>=5&&r()<.3)?1:0;
@@ -1136,7 +1164,7 @@ function updateOff(e,dt,ph){
   if(ph==='ready'){const[tx,ty]=slotPos(e);hold(e,tx,ty,dt);return}
   switch(e.state){
     // the disc is coming to him: sprint at it, re-aiming every frame at where he can meet it
-    case'chase':{if(G.flight){const[mx,my]=meetPoint(e,G.flight);e.tx=mx;e.ty=my}steer(e,e.tx,e.ty,1.12,dt,60,25);break}
+    case'chase':{if(G.flight){const m=meetPoint(e,G.flight);e.tx=m[0];e.ty=m[1];e.toe=!!m[2]}steer(e,e.tx,e.ty,1.12,dt,60,25);break}
     case'cut':steer(e,e.tx,e.ty,1.05,dt,60,8);e.timer-=dt;
       if(e.timer<=0||dist(e.x,e.y,e.tx,e.ty)<.8){e.state='clear';e.timer=1.4}break;
     case'clear':{const[tx,ty]=slotPos(e);steer(e,tx,ty,.9,dt,50,6);e.timer-=dt;
@@ -1593,15 +1621,33 @@ function dirAt(f,t){
   const s=clamp(t/f.T,0,1),w=2*b.k*(1-2*s),dx=f.tx-f.fx+b.nx*w,dy=f.ty-f.fy+b.ny*w,L=Math.hypot(dx,dy)||1;
   return[dx/L,dy/L];
 }
+// Nobody goes out of bounds for it (IN: how far inside the lines a receiver stays), and a catch just short of the
+// goal line gets toed in: he plants his feet in the end zone and reaches back for it (TOE: how short it can be).
+const IN=.35,TOE=1.15;
+const onLine=(x,y)=>[clamp(x,IN,FL-IN),clamp(y,IN,FW-IN)];
+const toeSpot=(x,y)=>x>=90-TOE&&x<90?[90.3,y,1]:[x,y]; // the third value marks a toe catch
 function meetPoint(e,f){
   const reach=1.9+e.p.jmp*.09,v=e.speed*1.12,end=f.T+(f.type==='huck'?.28:.36);
-  // attack the back end of the flight, not come all the way back into the stack
-  for(let t=Math.max(f.t+.04,f.T*.6);t<=end;t+=.04){
-    const d=discAt(f,t);
-    if(d.z>reach||d.z<=0)continue;
-    if(dist(e.x,e.y,d.x,d.y)/v+.06<=t-f.t)return[d.x,d.y];
+  // attack the back end of the flight, not come all the way back into the stack. If the only catchable part of it
+  // is over the line, he waits on the line in case it bends back in (recomputed every frame while it's in the air).
+  // A throw aimed at the goal line: he catches it with his feet in the end zone if he can (toeing it at worst),
+  // instead of coming out to meet it short of the line. Only if that's not on does he come out for it.
+  const goalward=f.tx>=87.5&&f.tx<FL;
+  let wait=null,inb=false;
+  for(const pass of goalward?[1,0]:[0]){
+    wait=null;inb=false;
+    for(let t=Math.max(f.t+.04,f.T*.6);t<=end;t+=.04){
+      const d=discAt(f,t);
+      if(d.z>reach||d.z<=0)continue;
+      if(d.x<IN||d.x>FL-IN||d.y<IN||d.y>FW-IN){wait=onLine(d.x,d.y);continue} // where it would come down, on the line
+      if(pass&&d.x<90-TOE)continue;
+      inb=true;
+      if(dist(e.x,e.y,d.x,d.y)/v+.06<=t-f.t)return toeSpot(d.x,d.y);
+    }
   }
-  return[f.tx,f.ty];
+  // can't get to it in time: if any of it comes down inbounds he goes for where it's aimed anyway; if none of it
+  // does, he waits on the line where it comes down
+  return inb||!wait?toeSpot(...onLine(f.tx,f.ty)):wait;
 }
 // Who has position on the disc? On a flat throw, whoever is between the disc and the other player
 // gets it: a receiver in front of his defender catches it, a defender in front of the receiver
@@ -1753,8 +1799,8 @@ function throwDisc(type,ax,ay,ai){
   const rcv=chooseReceiver(tx,ty,thrower,T);
   G.flight.rcv=rcv?rcv.idx:-1;
   if(rcv){
-    const[mx,my]=meetPoint(rcv,G.flight);
-    rcv.state='chase';rcv.tx=clamp(mx,-1,FL+1);rcv.ty=clamp(my,-1,FW+1);
+    const m=meetPoint(rcv,G.flight),mx=m[0],my=m[1];
+    rcv.state='chase';rcv.tx=mx;rcv.ty=my;rcv.toe=!!m[2]; // meetPoint keeps it inbounds
     // zone defenders face the thrower instead of their man, so they break on a throw sooner
     const dd=G.def[rcv.idx];dd.state='chase';dd.tx=mx;dd.ty=my;dd.chaseDelay=clamp(.24-dd.p.def*.014,.08,.22)*(G.dScheme==='zone'?.5:1);
   }
@@ -1777,6 +1823,19 @@ function throwDisc(type,ax,ay,ai){
   G.def[thrower].state='guard';
   return true;
 }
+// how fast he's closing on the spot (x,y), in yards per second
+// Can he still get to the disc on his feet? Looks a moment ahead: 'feet' if it stays in the air and in bounds long
+// enough for him to run it down, 'out' if it leaves the field first, '' if it comes down before he gets there.
+function onFeet(e,f,r0,reach){
+  const v=Math.max(Math.hypot(e.vx,e.vy),e.speed*.8);
+  for(let tau=.05;tau<=.3001;tau+=.05){
+    const d=discAt(f,f.t+tau);
+    if(d.z<=0)return'';
+    if(d.x<0||d.x>FL||d.y<0||d.y>FW)return'out';
+    if(d.z<=reach&&dist(e.x,e.y,d.x,d.y)-v*tau<r0*.85)return'feet';
+  }
+  return'';
+}
 function updateFlight(dt){
   const f=G.flight;f.t+=dt;
   const{x,y,z,late}=discAt(f,f.t);
@@ -1784,7 +1843,17 @@ function updateFlight(dt){
   const[ux,uy]=dirAt(f,f.t); // the way it's actually travelling decides who's in front of whom
   if(z<=0){
     const out=x<0||x>FL||y<0||y>FW;
-    turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f});return;
+    // it came down just out of reach: whoever was closest lays out for it and comes up short, hands a yard away
+    let sub=null;
+    if(!out){
+      let b=null,bd=1e9;
+      for(const e of G.off){if(e.idx===f.thrower||e.act)continue;const d=dist(e.x,e.y,x,y);if(d<bd){bd=d;b=e}}
+      if(b&&bd>1.15+b.p.hnd*.03&&bd<3.4&&Math.abs(x-b.x)>=.35*bd){
+        const gx=x-b.x,gy=y-b.y,go=Math.max(0,bd-2);b.x+=gx/bd*go;b.y+=gy/bd*go;b.vx*=.2;b.vy*=.2;
+        act(b,'layout',{dir:gx>=0?1:-1});sub=`${b.p.last} lays out, just short`;
+      }
+    }
+    turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f,sub});return;
   }
   if(f.t<.07)return;
   const contacts=[];
@@ -1793,15 +1862,26 @@ function updateFlight(dt){
     // teammates don't step in front of a throw meant for someone else
     if(f.rcv>=0&&e.idx!==f.rcv&&f.t<f.T*.85)continue;
     if(z>1.9+e.p.jmp*.09)continue;
-    const r=1.15+e.p.hnd*.03+(late?.65:0),dd=dist(e.x,e.y,x,y);
-    if(dd<r)contacts.push({e,dd});
+    if(e.x<0||e.x>FL||e.y<0||e.y>FW)continue; // out of bounds: he can't make a play on it
+    // within his reach he catches it on his feet; past it, late in the flight, he has to lay out (dive)
+    const r0=1.15+e.p.hnd*.03,r=r0+(late?.65:0),dd=dist(e.x,e.y,x,y);
+    // going for a toe catch, he times it so his feet are in the end zone, unless it's about to hit the ground
+    if(e.toe&&e.state==='chase'&&e.x>=88.2&&e.x<89&&z>.6)continue;
+    // he won't dive at a disc that's out of bounds: he'd land out
+    if(dd<r&&dd>r0&&(x<0||x>FL||y<0||y>FW))continue;
+    // a layout is a last resort: while he can still run it down he keeps running. He dives when it's about to
+    // come down, or about to sail out of bounds, out of his reach
+    if(dd<r&&dd>r0&&onFeet(e,f,r0,1.9+e.p.jmp*.09)==='feet')continue;
+    if(dd<r)contacts.push({e,dd,dive:dd>r0});
   }
   for(const e of G.def){
     if(f.touched.has(e))continue;
     if(e.idx===f.thrower&&f.t<.3)continue;
     if(z>1.95+e.p.jmp*.09)continue;
-    const own=e.idx===f.rcv,r=(own?.68+e.p.def*.035:.5+e.p.def*.03)+(late?.4:0),dd=dist(e.x,e.y,x,y);
-    if(dd<r)contacts.push({e,dd});
+    const own=e.idx===f.rcv,r0=own?.68+e.p.def*.035:.5+e.p.def*.03,r=r0+(late?.4:0),dd=dist(e.x,e.y,x,y);
+    // the same for a defender: no dive while he can still run it down, or at one that's sailing out of bounds anyway
+    if(dd<r&&dd>r0&&onFeet(e,f,r0,1.95+e.p.jmp*.09)!=='')continue;
+    if(dd<r)contacts.push({e,dd,dive:dd>r0});
   }
   if(!contacts.length)return;
   contacts.sort((a,b)=>a.dd-b.dd);
@@ -1820,18 +1900,24 @@ function updateFlight(dt){
   if(c.e.side==='def'){
     // he got to it first, so he's in front of the throw: usually a D
     const own=c.e.idx===f.rcv;
-    const pD=own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(late?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6);
-    if(Math.random()<pD){turnover({label:late?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f});if(late)maybeInjury(c.e,.05)}
+    const pD=own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6);
+    if(Math.random()<pD){turnover({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f});if(c.dive)maybeInjury(c.e,.05)}
     else{faceTo(c.e,G.off[f.thrower].x);act(c.e,'block')}
   }else{
     const huck=f.type==='huck';
     const{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
-    if(by&&Math.random()<pD){faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':late?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(late)maybeInjury(by,.05);return}
+    if(by&&Math.random()<pD){
+      const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
+      faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':byDive?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(byDive)maybeInjury(by,.05);return}
+    // a toe catch: feet just inside the end zone, reaching back over the goal line (or one last step to get there)
+    const stepIn=!c.dive&&c.e.x>=89&&c.e.x<90&&c.e.vx>=-.5&&x>=88.4&&x<90.6;
+    const toe=!c.dive&&(stepIn||(c.e.x>=90&&c.e.x<=91.3&&x<90));
     // he won the position battle; now he just has to hang on
-    // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck or a layout make them likelier
-    const miss=(.05-c.e.p.hnd*.005+(late?.15:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL());
+    // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck, a layout or a toe
+    // catch make them likelier
+    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL());
     const pc=1-clamp(miss*.5,.006,.33);
-    if(Math.random()<pc){doCatch(c.e,f,late?'LAYOUT!':null);if(late)maybeInjury(c.e,.05)}
+    if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':null);if(c.dive)maybeInjury(c.e,.05)}
     else turnover({label:'DROP',x,y,kind:'drop',recv:c.e,f});
   }
 }
@@ -1850,11 +1936,12 @@ function doCatch(e,f,label){
   if(e.y<0||e.y>FW||e.x>FL||e.x<0){turnover({label:'OUT',x:clamp(e.x,0,FL),y:clamp(e.y,0,FW),kind:'out',f,recv:e});return}
   if(e.x>=90&&!endZoneHands(e.p,G.me.team)){turnover({label:'DROP',x:G.disc.x,y:G.disc.y,kind:'drop',recv:e,f});return}
   if(label==='LAYOUT!')act(e,'layout',{dir:diveDir(e,G.disc.x)});
+  else if(label==='TOE'){faceTo(e,G.disc.x);act(e,'toe');fx('toe',90,e.y,0);fx('dust',90,e.y,0)} // toes on the line, reaching back
   else{faceTo(e,thrEnt.x);act(e,label==='SKYED!'?'sky':'catch')} // hands toward where it came from
   fx('pop',G.disc.x,G.disc.y,G.disc.z);
   SFX.catch();
   if(!G.demo){G.stats[thrEnt.p.id].c++;G.stats[e.p.id].ct++}
-  if(e.x>=90){goal(e,thrEnt);return}
+  if(e.x>=90){goal(e,thrEnt,label==='TOE');return}
   if(label)banner(label,'',PAL.gold,.9);
   G.holder=e.idx;e.state='holder';e.vx*=.35;e.vy*=.35;
   G.anchor={x:e.x,y:e.y};
@@ -1872,19 +1959,19 @@ function doCatch(e,f,label){
   if(thrEnt!==e&&thrEnt.lane==='H'&&dist(e.x,e.y,f.fx,f.fy)<18&&e.x-f.fx<9&&Math.random()<.35)giveGo(thrEnt);
   for(const d of G.def)d.state=d.idx===e.idx?'mark':'guard';
 }
-function goal(e,thrEnt){
+function goal(e,thrEnt,toe){
   G.holder=e.idx;e.state='holder';G.flight=null;
   if(G.demo){banner('POINT!',`${e.p.last} from ${thrEnt.p.last}`,PAL.gold,1.6);G.phase='dead';G.deadT=1.8;G.after=()=>setupPossession(rand(20,40),rand(8,32),'');return}
   G.score[0]++;G.stats[e.p.id].g++;G.stats[thrEnt.p.id].a++;
   SFX.score();
-  banner('POINT!',`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.gold,1.8);
+  banner('POINT!',toe?`${pname(e.p)} toes it in, from ${pname(thrEnt.p)}`:`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.gold,1.8);
   G.phase='dead';G.deadT=2.0;G.after=()=>{G.nextReceiver=1;afterPoint()};
 }
 function turnover(o){
   const subs={d:o.by?`${pname(o.by.p)} gets the block`:'',block:o.by?`Point-block by ${tag(o.by.p)}`:'',drop:o.recv?`${o.recv.p.last} drops it`:'',turf:'Throwaway',out:'Out of bounds',stall:o.by?`Stall ten. ${o.by.p.last} on the mark`:'Stall ten'};
   SFX.turn();G.lastTO=o.label;G.toCount=(G.toCount||0)+1;
   const z0=G.disc.z||0;
-  banner(o.label,subs[o.kind]||'',PAL.red,1.4);
+  banner(o.label,o.sub||subs[o.kind]||'',PAL.red,1.4);
   if(!G.demo){
     const st=G.stats;
     if(o.kind==='drop'&&o.recv)st[o.recv.p.id].to++;
@@ -2214,11 +2301,11 @@ function drawField(){
 // ---------------------------------------------------------------- action animations
 // Short poses on top of the run cycle (e.act), little bursts drawn over the field (G.fx), and a loose disc
 // that skips away after a block or a drop (G.loose). All visual: they never change who catches what.
-const ACT_LEN={throw:.32,catch:.3,drop:.38,block:.36,sky:.55,layout:.9},LAY_AIR=.2,LAY_UP=.62;
+const ACT_LEN={throw:.32,catch:.3,drop:.38,block:.36,sky:.55,layout:.9,toe:.62},LAY_AIR=.2,LAY_UP=.62;
 function act(e,k,o){if(e)e.act=Object.assign({k,t:0,d:ACT_LEN[k],face:(o&&o.dir)||e.face||1},o||{})}
 // a layout goes the way he's running (or at the disc if he's barely moving)
 function diveDir(e,x){return Math.abs(e.vx)>.5?Math.sign(e.vx):x>=e.x?1:-1}
-function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1}[kind]||.3,s:Math.random()},o||{}))}
+function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7}[kind]||.3,s:Math.random()},o||{}))}
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
@@ -2281,6 +2368,7 @@ function drawFx(){
       const r=4+k*11;rect(X-3,Y-3,6,6,k<.3?PAL.chalk:PAL.gold);
       for(let i=0;i<8;i++){const a=i*Math.PI/4+p.s;rect(X+Math.cos(a)*r-1,Y+Math.sin(a)*r*.7-1,i%2?2:3,i%2?2:3,i%2?PAL.sunset:PAL.gold)}
     }else if(p.kind==='call'){const e=p.e;rect(sx(e.x)-26,sy(e.y)-13*P-24-k*6,52,12,'rgba(11,18,26,.75)');text(p.txt,sx(e.x),sy(e.y)-13*P-15-k*6,8,PAL.gold,'center',false)
+    }else if(p.kind==='toe'){const X0=sx(p.x),Y0=sy(p.y);rect(X0-1,Y0-7,3,14,PAL.chalk);rect(X0-3,Y0-1,7,3,PAL.gold) // the goal line lights up under his foot
     }else if(p.kind==='dust'){for(let i=0;i<3;i++){const ox=(i-1)*4+Math.sin(p.s*9+i)*2,oy=-k*9-i;rect(sx(p.x)+ox-1,sy(p.y)+oy-2,3,3,'#cdbb92')}}
     ctx.globalAlpha=1;
   }
@@ -2293,34 +2381,37 @@ function drawPlayer(e,col){
   ctx.fillRect(X-8,Y-2,16,4);ctx.fillRect(X-5,Y-3,10,6);
   const lift=A&&A.k==='sky'?Math.round(16*Math.sin(Math.PI*at)):0; // up in the air; the shadow stays on the grass
   const kneel=!!(A&&A.k==='layout');                                 // getting back up after a layout
-  const left=X-7,top=Y-13*P-lift+(kneel?3*P:0),f=A?A.face:e.face;
+  const toe=!!(A&&A.k==='toe'),dip=toe&&at<.75?1:0,lean=dip;         // toe catch: crouched, leaning out over the line
+  const left=X-7,top=Y-(13-dip)*P-lift+(kneel?3*P:0),f=A?A.face:e.face;
   const skin=SKIN[e.p.skin],hair=HAIR[e.p.hair];
   const px=(c,r,w,h,color)=>{const cc=f===1?c:7-c-w;ctx.fillStyle=color;ctx.fillRect(left+cc*P,top+r*P,w*P,h*P)};
+  const ub=(c,r,w,h,color)=>px(c+lean,r,w,h,color); // upper body: shifted forward when he leans
   const moving=!A&&Math.hypot(e.vx,e.vy)>.8,fr=moving&&Number.isFinite(e.anim)?((Math.floor(e.anim*1.4)%4)+4)%4:0;
   const shoe='#1d232b';
   const ready=!moving&&(e.state==='stack'||e.state==='handler'||e.state==='guard'||e.state==='mark');
   if(kneel){px(1,9,4,1,skin);px(0,9,1,1,shoe)}
   else{
-    const legs=A?(A.k==='throw'&&A.t>.06?[0,5]:A.k==='sky'?[2,4]:[1,5]):moving?[[1,5],[2,4],[3,3],[4,2]][fr]:ready?[1,5]:[2,4];
-    const lh=A&&A.k==='sky'?2:3; // legs tucked in the air
+    const legs=A?(A.k==='throw'&&A.t>.06?[0,5]:A.k==='sky'?[2,4]:toe?[0,5]:[1,5]):moving?[[1,5],[2,4],[3,3],[4,2]][fr]:ready?[1,5]:[2,4];
+    const lh=A&&A.k==='sky'?2:3-dip; // legs tucked in the air, or bent for a toe catch
     px(legs[0],9,1,lh,skin);px(legs[1],9,1,lh,skin);px(legs[0],9+lh,1,1,shoe);px(legs[1],9+lh,1,1,shoe);
   }
   px(1,7,5,2,col.s);
-  px(1,3,5,4,col.j);
+  ub(1,3,5,4,col.j);
   const marking=e.state==='mark'&&G.holder>=0;
   if(A&&!kneel){
     if(A.k==='throw'){if(A.t<.07){px(-1,4,2,1,skin);px(6,5,1,2,skin)}else{px(6,4,3,1,skin);px(0,4,1,3,skin)}} // wind back, then the arm whips through
     else if(A.k==='catch'||A.k==='drop'){px(6,3,2,1,skin);px(6,5,2,1,skin)}  // both hands out front
     else if(A.k==='block'){px(6,1,1,3,skin);px(7,0,1,2,skin);px(0,4,1,3,skin)} // swipe up at it
     else if(A.k==='sky'){px(1,-2,1,5,skin);px(5,-2,1,5,skin)}                    // both arms straight up
+    else if(A.k==='toe'){ub(6,5,3,1,skin);ub(6,6,2,1,skin)}                      // reaching out low for it
   }
   else if(kneel){px(0,4,1,3,skin);px(6,5,1,2,skin)}
   else if(marking){px(-1,4,2,1,skin);px(6,4,2,1,skin);px(-1,3,1,1,skin);px(7,3,1,1,skin)}
   else{const sw=moving?fr%2:0;px(0,4+sw,1,3-sw,skin);px(6,5-sw,1,2+sw,skin)}
-  px(2,0,3,3,skin);px(2,0,3,1,hair);px(2,1,1,1,hair);
-  if(e.p.style===1)px(1,1,1,2,hair);
-  if(e.p.style===2){px(1,0,5,1,hair);px(1,1,1,1,hair)}
-  px(4,1,1,1,PAL.ink);
+  ub(2,0,3,3,skin);ub(2,0,3,1,hair);ub(2,1,1,1,hair);
+  if(e.p.style===1)ub(1,1,1,2,hair);
+  if(e.p.style===2){ub(1,0,5,1,hair);ub(1,1,1,1,hair)}
+  ub(4,1,1,1,PAL.ink);
   if(!G.demo&&G.en&&(G.en[(e.p.base||e.p).id]??100)<40){const d=Math.floor(G.t*3)%3;rect(X+(f===1?-9:7),top+1+d,2,3,'#9fd8ff')}
   if(e.isMe){
     const b=Math.sin(G.t*6)>0?1:0;
@@ -2676,12 +2767,15 @@ function migrate(c){
     for(const p of ro){
       if(p.sta==null)p.sta=clamp(Math.round((p.thr+p.spd+p.hnd+p.jmp+p.def)/5+rand(-1,1)),1,10);
       if(p.tier==null)p.tier=ovr(p)>=8?2:ovr(p)>=6.8?1:0;
+      if(p.cap&&!capsOK(p))delete p.cap;
       if(p.pot==null)setPot(p,Math.random);
+      else if(!p.cap)setCaps(p,p.pot,Math.random,true); // saves from before per-skill ceilings (rounded up, so no ceiling drops)
     }
     while(ro.length<(t.id===c.teamId&&c.mode!=='coach'?13:14)){const p=genPlayer(Math.random,ROSTER_POS[ro.length]||'C',0,used);shapeTier(p,0,Math.random);setPot(p,Math.random);ro.push(p)}
     if(c.season&&c.season.standings&&!c.season.standings[t.id])c.season.standings[t.id]={w:0,l:0,pf:0,pa:0};
   }
   if(c.mode==='coach'&&!Array.isArray(c.jv))c.jv=genJV(c); // saves from before the JV
+  for(const p of(c.jv||[]).concat(c.offseason?c.offseason.freshmen||c.offseason.recruits||[]:[]))if(!capsOK(p))setCaps(p,p.pot||ovr(p),Math.random,true);
   return c;
 }
 function saveProgram(){try{if(CAR)localStorage.setItem(COACH_KEY,JSON.stringify(CAR))}catch(e){}}
@@ -2795,7 +2889,11 @@ function bestLine(ro,kind){
   const hs=ro.filter(p=>p.pos==='H').sort((a,b)=>sc(b)-sc(a)).slice(0,kind==='O'?3:2);
   return hs.concat(ro.filter(p=>!hs.includes(p)).sort((a,b)=>sc(b)-sc(a)).slice(0,7-hs.length));
 }
-function canUpgrade(p,a){return p[a]<10&&(ATTR.reduce((t,k)=>t+p[k],0)+1)/ATTR.length<=(p.pot||9.6)+.01}
+function canUpgrade(p,a){return p[a]<10&&(p.cap?p[a]<p.cap[a]:(ATTR.reduce((t,k)=>t+p[k],0)+1)/ATTR.length<=(p.pot||9.6)+.01)}
+const maxedOut=p=>!ATTR.some(a=>canUpgrade(p,a)); // nothing left to upgrade: every skill is at its ceiling
+// ceilings never move once set, so a maxed-out player's leftover skill points could never be spent: they go to
+// the program as coaching credits, one for one. This takes them off him and returns how many.
+function leftover(p){const n=maxedOut(p)?p.sp||0:0;if(n)p.sp=0;return n}
 
 // ---------------------------------------------------------------- roster limits, freshmen and the JV
 // Varsity is always 14: five handlers, six cutters, three defenders. Freshmen are free. Every offseason the open
@@ -2818,11 +2916,11 @@ function autoSpend(p){
 // the offseason's development rolls (the training center sets how many); returns the OVR gained
 function offseasonRolls(p,chance,train){
   const before=ovr(p);
-  for(let k=0;k<1+train;k++)if(Math.random()<chance&&ovr(p)<(p.pot||9)){const c=ATTR.filter(a=>p[a]<10);if(c.length)p[pick(c)]++}
+  for(let k=0;k<1+train;k++){const c=ATTR.filter(a=>canUpgrade(p,a));if(c.length&&Math.random()<chance)p[pick(c)]++}
   return ovr(p)-before;
 }
 // one week of JV practice and games, after each of your games
-function jvXP(p,xp){const b=ovr(p);p.xp=(p.xp||0)+xp;p.sp=p.sp||0;while(p.xp>=XP_PER_SP){p.xp-=XP_PER_SP;p.sp++}autoSpend(p);return ovr(p)-b}
+function jvXP(p,xp){const b=ovr(p);p.xp=(p.xp||0)+xp;p.sp=p.sp||0;while(p.xp>=XP_PER_SP){p.xp-=XP_PER_SP;if(!maxedOut(p))p.sp++}autoSpend(p);if(maxedOut(p))p.sp=0;return ovr(p)-b}
 function jvWeek(){for(const p of CAR.jv||[])p.jvGain=(p.jvGain||0)+jvXP(p,JV_XP)}
 // a freshman arrives raw; walk-ons rarely get past two stars
 function genFreshman(pos,tier,used,walkon){
@@ -2830,6 +2928,7 @@ function genFreshman(pos,tier,used,walkon){
   p.pot=walkon?rand(4.2,5.6):tier===0?rand(4.6,6.75):TIER_POT[tier]-Math.random()*.3;
   for(let k=0;k<(walkon?3:[3,4,5][tier]);k++){const a=pick(ATTR);p[a]=Math.max(1,p[a]-1)}
   while(ovr(p)>p.pot){const c=ATTR.filter(a=>p[a]>1);p[pick(c)]--}
+  setCaps(p,p.pot);
   if(walkon)p.walkon=true;
   return p;
 }
@@ -2897,7 +2996,7 @@ async function encodeSave(c){
 // could reach the object prototype, and only take something that looks like a program.
 function cleanSave(v,depth=0){
   if(depth>14)return null;
-  if(typeof v==='string')return v.replace(/[<>]/g,'').slice(0,240);
+  if(typeof v==='string')return v.replace(/[<>"`]/g,'').slice(0,240);
   if(Array.isArray(v))return v.map(x=>cleanSave(x,depth+1));
   if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v)){if(k==='__proto__'||k==='constructor'||k==='prototype')continue;o[k]=cleanSave(v[k],depth+1)}return o}
   return typeof v==='number'?(Number.isFinite(v)?v:0):v;
@@ -3082,16 +3181,16 @@ function showCoachHub(){
   on('kcode',()=>{saveProgram();showSaveCodes(showCoachHub)});
 }
 function cleanName(v,max){return String(v||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max)}
-function showCoachPlayer(id,renaming){
+function showCoachPlayer(id,renaming,note){
   const S=CAR.season,list=myRoster().slice().sort((a,b)=>('HCD'.indexOf(a.pos)-'HCD'.indexOf(b.pos))||(ovr(b)-ovr(a)));
   const i=list.findIndex(p=>p.id===id),p=list[i];if(!p){showCoachHub();return}
   const ps=S.pstats[p.id]||{g:0,a:0,d:0,pts:0};
   const atCeil=!ATTR.some(a=>canUpgrade(p,a));
   const sp=p.sp||0,xp=p.xp||0;
   const rows=ATTR.map(a=>{const v=p[a],c=spCost(v),can=canUpgrade(p,a),afford=sp>=c;
-    return`<div class="attr" title="${esc(ATTR_HINT[a])}"><span>${ATTR_NAME[a]}</span><div class="pips">${Array.from({length:10},(_,k)=>`<span class="${k<v?'on':''}"></span>`).join('')}</div><span class="v">${v}</span>
+    return`<div class="attr" title="${esc(ATTR_HINT[a])}"><span>${ATTR_NAME[a]}</span><div class="pips" aria-label="${ATTR_NAME[a]} ${v}, ceiling ${capOf(p,a)}">${Array.from({length:10},(_,k)=>`<span class="${k<v?'on':k<capOf(p,a)?'room':'past'}"></span>`).join('')}</div><span class="v">${v}</span>
     <button class="plus" data-up="${a}" ${can&&afford?'':'disabled'} aria-label="Upgrade ${ATTR_NAME[a]} for ${c} of his skill points">${v>=10?'MAX':!can?'CEILING':`+1 · ${c}SP`}</button><span class="ahint dim">${esc(ATTR_HINT[a])}</span></div>`}).join('');
-  show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*620)">
+  show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*620)">
     <div class="row between"><div><div class="eyebrow">#${p.num} · ${POS[p.pos]} · ${GRADE[p.grade]||''}</div>${renaming?`<div class="rename">
         <label for="rnf">First<input id="rnf" maxlength="14" value="${esc(p.first)}" autocomplete="off"></label>
         <label for="rnl">Last<input id="rnl" maxlength="16" value="${esc(p.last)}" autocomplete="off"></label>
@@ -3101,11 +3200,13 @@ function showCoachPlayer(id,renaming){
     <div class="xpbar"><i style="width:${Math.round(100*xp/XP_PER_SP)}%"></i></div>
     <div class="row between"><span>Now <span class="stars">${starStr(starsOf(p))}</span> <span class="dim">OVR ${ovr(p).toFixed(1)}</span></span><span>Ceiling <span class="stars">${starStr(starsAt(p.pot||ovr(p)))}</span> <span class="dim">OVR ${(p.pot||ovr(p)).toFixed(1)}</span></span></div>
     ${rows}
-    <p class="dim small">${atCeil?'He has reached his ceiling. Skill points can’t take him further.':'His skill points only go to him. Each upgrade adds one point; costs rise with the rating and stop at his ceiling.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
+    ${note?`<p class="gold small" role="status">${esc(note)}</p>`:''}
+    <p class="dim small">${atCeil?`Every skill is at its ceiling. Any skill point he earns now becomes a coaching credit for the program${sp?`, and so will his ${sp} leftover after the next game`:''}.`:'Outlined bars are room to grow, dark ones are past his ceiling. Each upgrade adds one point; costs rise with the rating.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
     <div class="career"><b>Career</b> <span>${careerLine(lifeOf(p))}</span><span class="dim">${lifeOf(p).titles} title${lifeOf(p).titles===1?'':'s'}${lifeOf(p).honors.length?' · '+lifeOf(p).honors.map(esc).join(' · '):''} · Hall of Fame: ${Math.min(legacy(lifeOf(p)),HOF_BAR)} / ${HOF_BAR} legacy points</span></div>
     <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button></div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
   </div></div>`);
-  ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;saveProgram();SFX.level();showCoachPlayer(p.id)}}));
+  ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;const n=leftover(p);CAR.cc+=n;saveProgram();SFX.level();
+    showCoachPlayer(p.id,false,n?`He’s maxed out. His ${n} leftover skill point${n===1?'':'s'} became ${n} coaching credit${n===1?'':'s'} for the program.`:'')}}));
   on('pprev',()=>showCoachPlayer(list[(i-1+list.length)%list.length].id));
   on('pnext',()=>showCoachPlayer(list[(i+1)%list.length].id));
   on('pback',showCoachHub);
@@ -3161,7 +3262,7 @@ function coachGameEnd(res){
   const S=CAR.season,ng=nextGame(),round=S.round,ro=myRoster();
   const myR=teamRating(ro),opR=teamRating(rosterOf(ng.opp));
   S.stats.gp++;CAR.totals.gp++;if(res.win){S.stats.w++;CAR.totals.w++}else{S.stats.l++;CAR.totals.l++}
-  const earned=[];
+  const earned=[];let conv=0;
   for(const p of ro){
     const s=res.stats[p.id];if(!s)continue;const pts=(res.pp||{})[p.id]||0;
     const ps=S.pstats[p.id]||(S.pstats[p.id]={g:0,a:0,d:0,pts:0});ps.g+=s.g;ps.a+=s.a;ps.d+=s.d;ps.pts+=pts;
@@ -3170,8 +3271,10 @@ function coachGameEnd(res){
     if(pts>0){L.gp++;if(!L.years.includes(CAR.year))L.years.push(CAR.year)}
     L.pts+=pts;L.g+=s.g;L.a+=s.a;L.d+=s.d;L.ct+=s.ct||0;L.c+=s.c||0;L.to+=s.to||0;L.peak=Math.max(L.peak||0,starsOf(p));
     p.xp=(p.xp||0)+playerXP(s,pts,res.win,ng.kind==='po')+PRACTICE_XP;p.sp=p.sp||0;let got=0; // everyone on varsity practices
-    while(p.xp>=XP_PER_SP){p.xp-=XP_PER_SP;p.sp++;got++}
-    if(got)earned.push({p,got});
+    let cc=0;
+    while(p.xp>=XP_PER_SP){p.xp-=XP_PER_SP;if(maxedOut(p))cc++;else{p.sp++;got++}}
+    cc+=leftover(p); // plus anything he was holding
+    if(got||cc)earned.push({p,got,cc});conv+=cc;
   }
   if(!res.forfeit)jvWeek();
   recordResult(res,ng);
@@ -3183,6 +3286,7 @@ function coachGameEnd(res){
     if(res.win&&ng.kind==='po')add('Playoff win',2);
     if(res.win&&ng.kind==='po'&&round===2)add('Pacific Champions',6);
   }
+  add('Skill points from maxed-out players',conv);
   const total=lines.reduce((t,l)=>t+l[1],0);CAR.cc+=total;
   saveProgram();
   const me=TEAM(CAR.teamId),op=TEAM(ng.opp);
@@ -3196,7 +3300,7 @@ function coachGameEnd(res){
         <table><tbody>${lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n gold">+${l[1]} CC</td></tr>`).join('')||'<tr><td class="dim">No credits for a forfeit.</td></tr>'}</tbody></table>
         <div class="sp">${CAR.cc} CC for facilities</div>
         <h3>Skill points earned</h3>
-        <div class="small">${earned.length?earned.sort((a,b)=>b.got-a.got).map(x=>`${esc(pname(x.p))} +${x.got} <span class="dim">(${x.p.sp} to spend)</span>`).join('<br>'):'<span class="dim">Nobody earned a new point this game.</span>'}</div>
+        <div class="small">${earned.length?earned.sort((a,b)=>(b.got+b.cc)-(a.got+a.cc)).map(x=>x.cc?`${esc(pname(x.p))} is maxed out: +${x.cc} CC`:`${esc(pname(x.p))} +${x.got} <span class="dim">(${x.p.sp} to spend)</span>`).join('<br>'):'<span class="dim">Nobody earned a new point this game.</span>'}</div>
       </div>
     </div>
     <div class="row end actions"><button class="btn" id="khub" data-primary>Back to the program <span class="kbd">Enter</span></button></div>
@@ -3320,9 +3424,9 @@ function finishRoster(){
     for(let i=0;i<r2.length;i++){
       const q=r2[i];q.grade++;
       if(q.grade>12){u2.delete(q.num);const tier=t.elite&&Math.random()<.35||CAR.prestige[t.id]>=4&&Math.random()<.2?1:0;
-        const np=genPlayer(Math.random,q.pos,tier,u2,9);shapeTier(np,tier,Math.random);np.pot=TIER_POT[tier]-Math.random()*.3;
-        for(let k=0;k<4;k++){const a=pick(ATTR);np[a]=Math.max(1,np[a]-1)}r2[i]=np}
-      else for(let k=0;k<2;k++)if(Math.random()<.7&&ovr(q)<(q.pot||9)){const a=pick(ATTR);q[a]=clamp(q[a]+1,1,10)}
+        const np=genPlayer(Math.random,q.pos,tier,u2,9);shapeTier(np,tier,Math.random);const pot=TIER_POT[tier]-Math.random()*.3;
+        for(let k=0;k<4;k++){const a=pick(ATTR);np[a]=Math.max(1,np[a]-1)}setCaps(np,pot);r2[i]=np}
+      else for(let k=0;k<2;k++){const c=ATTR.filter(a=>canUpgrade(q,a));if(c.length&&Math.random()<.7)q[pick(c)]++}
     }
     CAR.prestige[t.id]=clamp(CAR.prestige[t.id]+randi(-1,1),t.elite?4:1,5);
   }
