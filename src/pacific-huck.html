@@ -331,7 +331,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 41 · Dec 3';
+const VERSION='Version 41.1 · Dec 3';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1951,6 +1951,12 @@ function goal(e,thrEnt,toe){
   SFX.score();
   banner('POINT!',toe?`${pname(e.p)} toes it in, from ${pname(thrEnt.p)}`:`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.gold,1.8);
   G.phase='dead';G.deadT=2.0;G.after=()=>{G.nextReceiver=1;afterPoint()};
+  // a close game (within three points with this one on the board): he dances once the catch is done
+  if(Math.abs(G.score[0]-G.score[1])<=3){
+    const left=e.act?Math.max(0,e.act.d-e.act.t):0;
+    actNext(e,'dance',{v:pickDance(),dir:thrEnt.x>=e.x?1:-1});
+    G.deadT=Math.max(G.deadT,left+ACT_LEN.dance+.35);
+  }
 }
 function turnover(o){
   const subs={d:o.by?`${pname(o.by.p)} gets the block`:'',block:o.by?`Point-block by ${tag(o.by.p)}`:'',drop:o.recv?`${o.recv.p.last} drops it`:'',turf:'Throwaway',out:'Out of bounds',stall:o.by?`Stall ten. ${o.by.p.last} on the mark`:'Stall ten'};
@@ -2286,11 +2292,58 @@ function drawField(){
 // ---------------------------------------------------------------- action animations
 // Short poses on top of the run cycle (e.act), little bursts drawn over the field (G.fx), and a loose disc
 // that skips away after a block or a drop (G.loose). All visual: they never change who catches what.
-const ACT_LEN={throw:.32,catch:.3,drop:.38,block:.36,sky:.55,layout:.9,toe:.62},LAY_AIR=.2,LAY_UP=.62;
+const ACT_LEN={throw:.32,catch:.3,drop:.38,block:.36,sky:.55,layout:.9,toe:.62,dance:1.7},LAY_AIR=.2,LAY_UP=.62;
 function act(e,k,o){if(e)e.act=Object.assign({k,t:0,d:ACT_LEN[k],face:(o&&o.dir)||e.face||1},o||{})}
+// one action waiting for the current one to finish (a celebration after the catch)
+function actNext(e,k,o){if(!e)return;if(e.act)e.queued={k,o};else act(e,k,o)}
+// Celebrations. A goal in a close game (within three points once it's on the board) gets a dance from the
+// scorer, as soon as the catch is done. Each dance is a few poses on a beat, drawn on his sprite grid (facing
+// right, so column 0 is his back and 6 and 7 are out in front of him): arms as [column, row, width, height],
+// legs as [column, height] (a short leg is a knee up), lift in canvas pixels, a crouch in rows, a lean in
+// columns for the upper body, flip to face the other way, and hand for where the disc sits when he's spinning it.
+// Everyone else's dance sets the disc down on the grass.
+const HIP_B=[[0,4,1,1],[-1,5,1,1],[0,6,1,1]],HIP_F=[[6,4,1,1],[7,5,1,1],[6,6,1,1]]; // hands on hips
+const DANCES={
+  // point to the sky, then down at the grass with the other hand, hips popping
+  disco:{beat:.26,f:[
+    {arms:[[6,2,1,2],[7,0,1,2],...HIP_B],legs:[[1],[5]]},
+    {arms:[[0,5,1,2],[-1,7,1,2],...HIP_F],legs:[[2],[4]],lean:1}]},
+  // stiff right angles, one forearm up and one down, swapping on the beat; the head snaps round halfway
+  robot:{beat:.28,f:[
+    {arms:[[6,4,2,1],[7,2,1,2],[-1,4,1,1],[-1,5,1,2]],legs:[[2],[4]]},
+    {arms:[[6,4,2,1],[7,5,1,2],[-1,4,1,1],[-1,2,1,2]],legs:[[2],[4]]},
+    {arms:[[6,4,2,1],[7,2,1,2],[-1,4,1,1],[-1,5,1,2]],legs:[[2],[4]],flip:1},
+    {arms:[[6,4,2,1],[7,5,1,2],[-1,4,1,1],[-1,2,1,2]],legs:[[2],[4]],flip:1}]},
+  // running man: a knee comes up while the other foot slides back, arms pumping
+  runner:{beat:.15,f:[
+    {arms:[[6,4,2,1],[7,3,1,1],[0,4,1,2],[-1,6,1,1]],legs:[[0],[4,1]],lift:2},
+    {arms:[[6,5,1,2],[7,7,1,1],[0,4,1,1],[-1,3,1,1]],legs:[[1,1],[5]]}]},
+  // the sprinkler: hand behind his head, the other arm ticking up in steps, then round the other way
+  sprinkler:{beat:.13,f:[0,1,2,3].flatMap(n=>{const arm=[[[6,5,1,1],[7,6,2,1]],[[6,4,3,1]],[[6,3,1,1],[7,2,2,1]],[[6,3,1,1],[7,2,1,1],[8,1,1,1]]][n];
+    return[0,1].map(fl=>({arms:[[0,2,1,2],[1,0,1,2],...arm],legs:[[1],[4]],flip:fl,order:fl*4+n}))}).sort((a,b)=>a.order-b.order)},
+  // star jumps: up with his arms and legs spread, down into a crouch
+  jacks:{beat:.22,f:[
+    {arms:[[6,1,1,2],[7,-1,1,2],[0,1,1,2],[-1,-1,1,2]],legs:[[0],[5]],lift:8},
+    {arms:[[0,4,1,3],[6,4,1,3]],legs:[[2],[4]],dip:1}]},
+  // spins the disc on one finger, swaying side to side
+  spin:{beat:.2,hand:[5,-3],f:[
+    {arms:[[5,-3,1,6],...HIP_B],legs:[[1],[5]]},
+    {arms:[[5,-3,1,6],...HIP_B],legs:[[2],[4]],lean:1}]},
+  // shoulder shimmy, knees bent, arms out low
+  shimmy:{beat:.09,f:[
+    {arms:[[6,5,2,1],[-1,5,2,1]],legs:[[1],[5]],dip:1},
+    {arms:[[6,5,2,1],[-1,5,2,1]],legs:[[1],[5]],dip:1,lean:1}]},
+  // air guitar: bent over the neck, strumming, head banging
+  guitar:{beat:.12,f:[
+    {arms:[[6,3,2,1],[8,2,1,1],[5,6,2,1]],legs:[[0],[5]],dip:1,lean:1},
+    {arms:[[6,3,2,1],[8,2,1,1],[5,7,2,1]],legs:[[0],[5]],dip:1,lean:1,lift:2}]},
+};
+let lastDance='';
+function pickDance(){const ks=Object.keys(DANCES).filter(k=>k!==lastDance);return lastDance=ks[Math.floor(Math.random()*ks.length)]}
+function dancePose(A){const D=DANCES[A.v]||DANCES.disco,f=D.f[Math.floor(A.t/D.beat)%D.f.length];return{...f,hand:D.hand}}
 // a layout goes the way he's running (or at the disc if he's barely moving)
 function diveDir(e,x){return Math.abs(e.vx)>.5?Math.sign(e.vx):x>=e.x?1:-1}
-function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7}[kind]||.3,s:Math.random()},o||{}))}
+function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95}[kind]||.3,s:Math.random()},o||{}))}
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
@@ -2319,7 +2372,8 @@ function updateFx(dt){
   for(const e of G.off.concat(G.def)){
     const A=e.act;if(!A)continue;A.t+=dt;
     if(A.k==='layout'&&A.t>LAY_AIR&&A.t<LAY_UP&&Math.random()<dt*16)fx('dust',e.x-A.face*rand(.2,1.4),e.y+rand(-.3,.3),0);
-    if(A.t>=A.d)e.act=null;
+    if(A.k==='dance'&&(A.nt=(A.nt??.15)-dt)<=0){A.nt=.42;fx('note',e.x+rand(-.5,.5),e.y,2.9,{side:(A.ns=-(A.ns||1))})}
+    if(A.t>=A.d){e.act=null;if(e.queued){const q=e.queued;e.queued=null;act(e,q.k,q.o)}}
   }
   if(G.fx){for(const p of G.fx)p.t+=dt;G.fx=G.fx.filter(p=>p.t<p.d)}
   const L=G.loose;
@@ -2354,6 +2408,8 @@ function drawFx(){
       for(let i=0;i<8;i++){const a=i*Math.PI/4+p.s;rect(X+Math.cos(a)*r-1,Y+Math.sin(a)*r*.7-1,i%2?2:3,i%2?2:3,i%2?PAL.sunset:PAL.gold)}
     }else if(p.kind==='call'){const e=p.e;rect(sx(e.x)-26,sy(e.y)-13*P-24-k*6,52,12,'rgba(11,18,26,.75)');text(p.txt,sx(e.x),sy(e.y)-13*P-15-k*6,8,PAL.gold,'center',false)
     }else if(p.kind==='toe'){const X0=sx(p.x),Y0=sy(p.y);rect(X0-1,Y0-7,3,14,PAL.chalk);rect(X0-3,Y0-1,7,3,PAL.gold) // the goal line lights up under his foot
+    }else if(p.kind==='note'){const nx=X+p.side*(4+k*6)+Math.round(Math.sin(k*9)*2),ny=Y-Math.round(k*16),c=p.s<.5?PAL.gold:PAL.chalk;
+      rect(nx+2,ny,1,6,c);rect(nx+2,ny,3,1,c);rect(nx,ny+5,3,2,c) // a little eighth note floating up
     }else if(p.kind==='dust'){for(let i=0;i<3;i++){const ox=(i-1)*4+Math.sin(p.s*9+i)*2,oy=-k*9-i;rect(sx(p.x)+ox-1,sy(p.y)+oy-2,3,3,'#cdbb92')}}
     ctx.globalAlpha=1;
   }
@@ -2364,10 +2420,11 @@ function drawPlayer(e,col){
   ctx.fillStyle='rgba(0,0,0,.28)';
   if(A&&A.k==='layout'&&A.t<LAY_UP){ctx.fillRect(X-15,Y-2,30,4);drawLayout(e,col,A,X,Y);return}
   ctx.fillRect(X-8,Y-2,16,4);ctx.fillRect(X-5,Y-3,10,6);
-  const lift=A&&A.k==='sky'?Math.round(16*Math.sin(Math.PI*at)):0; // up in the air; the shadow stays on the grass
+  const D=A&&A.k==='dance'?dancePose(A):null;                       // celebrating: this beat's pose
+  const lift=A&&A.k==='sky'?Math.round(16*Math.sin(Math.PI*at)):D?D.lift||0:0; // up in the air; the shadow stays on the grass
   const kneel=!!(A&&A.k==='layout');                                 // getting back up after a layout
-  const toe=!!(A&&A.k==='toe'),dip=toe&&at<.75?1:0,lean=dip;         // toe catch: crouched, leaning out over the line
-  const left=X-7,top=Y-(13-dip)*P-lift+(kneel?3*P:0),f=A?A.face:e.face;
+  const toe=!!(A&&A.k==='toe'),dip=D?D.dip||0:toe&&at<.75?1:0,lean=D?D.lean||0:dip; // toe catch: crouched, leaning out over the line
+  const left=X-7,top=Y-(13-dip)*P-lift+(kneel?3*P:0),f=D&&D.flip?-A.face:A?A.face:e.face;
   const skin=SKIN[e.p.skin],hair=HAIR[e.p.hair];
   const px=(c,r,w,h,color)=>{const cc=f===1?c:7-c-w;ctx.fillStyle=color;ctx.fillRect(left+cc*P,top+r*P,w*P,h*P)};
   const ub=(c,r,w,h,color)=>px(c+lean,r,w,h,color); // upper body: shifted forward when he leans
@@ -2375,6 +2432,7 @@ function drawPlayer(e,col){
   const shoe='#1d232b';
   const ready=!moving&&(e.state==='stack'||e.state==='handler'||e.state==='guard'||e.state==='mark');
   if(kneel){px(1,9,4,1,skin);px(0,9,1,1,shoe)}
+  else if(D){for(const[c,h]of D.legs){const lh=h??3-dip;px(c,9,1,lh,skin);px(c,9+lh,1,1,shoe)}}
   else{
     const legs=A?(A.k==='throw'&&A.t>.06?[0,5]:A.k==='sky'?[2,4]:toe?[0,5]:[1,5]):moving?[[1,5],[2,4],[3,3],[4,2]][fr]:ready?[1,5]:[2,4];
     const lh=A&&A.k==='sky'?2:3-dip; // legs tucked in the air, or bent for a toe catch
@@ -2383,7 +2441,13 @@ function drawPlayer(e,col){
   px(1,7,5,2,col.s);
   ub(1,3,5,4,col.j);
   const marking=e.state==='mark'&&G.holder>=0;
-  if(A&&!kneel){
+  if(D){
+    for(const a of D.arms)ub(a[0],a[1],a[2],a[3],skin);
+    // where the disc goes: on his finger, or set down on the grass behind him
+    const hc=D.hand?D.hand[0]+lean:0;
+    e.discAt=D.hand?{x:left+(f===1?hc:7-hc-1)*P+P/2,y:top+D.hand[1]*P-4,spin:true}:{x:X-A.face*13,y:Y-3,spin:false}; // (stays put when a dance turns him round)
+  }
+  else if(A&&!kneel){
     if(A.k==='throw'){if(A.t<.07){px(-1,4,2,1,skin);px(6,5,1,2,skin)}else{px(6,4,3,1,skin);px(0,4,1,3,skin)}} // wind back, then the arm whips through
     else if(A.k==='catch'||A.k==='drop'){px(6,3,2,1,skin);px(6,5,2,1,skin)}  // both hands out front
     else if(A.k==='block'){px(6,1,1,3,skin);px(7,0,1,2,skin);px(0,4,1,3,skin)} // swipe up at it
@@ -2409,6 +2473,13 @@ function drawDisc(){
   ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X-4,Y-1,8,3);
   let Z=Y-Math.round(d.z*ZH)-6;
   const hA=!fl&&G.holder>=0?G.off[G.holder].act:null;
+  if(hA&&hA.k==='dance'&&G.off[G.holder].discAt){
+    const a=G.off[G.holder].discAt,X0=Math.round(a.x),Z0=Math.round(a.y);
+    if(!a.spin){ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X0-5,Z0+2,11,2)}
+    rect(X0-5,Z0,10,3,PAL.chalk);rect(X0-3,Z0-1,6,1,PAL.chalk);rect(X0-4,Z0+3,8,1,'#b9b5a6');
+    if(a.spin){const s=Math.floor(G.t*18)%4;rect(X0-4+s*2,Z0+1,2,1,PAL.sunset)} // the logo whipping round
+    return;
+  }
   if(hA&&hA.k==='sky')Z-=Math.round(16*Math.sin(Math.PI*clamp(hA.t/hA.d,0,1)))+8;
   if(hA&&hA.k==='layout'&&hA.t<LAY_UP){const h=G.off[G.holder],lift=hA.t<LAY_AIR?Math.round(9*Math.sin(Math.PI*hA.t/LAY_AIR)):0;X=sx(h.x)+hA.face*15;Z=sy(h.y)-6-lift}
   rect(X-5,Z,10,3,PAL.chalk);rect(X-3,Z-1,6,1,PAL.chalk);rect(X-4,Z+3,8,1,'#b9b5a6');
