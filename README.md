@@ -22,11 +22,11 @@ Play it at https://zealacy.github.io/Huck/ or open `index.html` in a browser. Th
 The schools are real and wear their actual school colors. Every player is generated and fictional, with names drawn from about 18,000 first/last combinations suited to the open division.
 
 ## Settings
-**Settings** is on the main menu.
-- **Difficulty:** Easy, Normal (the game as it was built), Hard, or Dynamic. Dynamic starts at Normal and moves after every point, up when you win it and a bit further down when you lose it, so it settles where you win a few more points than you lose; it remembers where you left off from game to game, and the Settings screen shows where it is. Difficulty changes how well the other team plays (their on-field ratings, which the open dots read too, so they stay honest), how often their drives score, how often the mark gets a hand on your throws, and how true your throws and your receivers' hands are. It's locked in when a game starts and can't change until the game is over; the pre-game screen and the pause menu show the one you're playing.
-- **Sound** on or off (remembered; also the M key and the pause menu).
+Settings belong to each save. In head coach mode, the **Settings** button on your program's main screen (the hub) holds that program's difficulty, coach-called lines and offense. They're stored in its save and its save code, so two programs can play at different difficulties, and a new program starts at Normal. Quick games pick their difficulty on the pre-game screen, and it's remembered for the next quick game. Saves from before this change keep the settings they were already using.
+- **Difficulty:** Easy, Normal (the game as it was built), Hard, or Dynamic. Dynamic starts at Normal and moves after every point, up when you win it and a bit further down when you lose it, so it settles where you win a few more points than you lose; it remembers where you left off from game to game (each program has its own level, and quick games have theirs), and the Settings screen shows where it is. Difficulty changes how well the other team plays (their on-field ratings, which the open dots read too, so they stay honest), how often their drives score, how often the mark gets a hand on your throws, and how true your throws and your receivers' hands are. It's locked in when a game starts and can't change until the game is over; the pre-game screen and the pause menu show the one you're playing.
+- **Sound** on or off. This one belongs to the device, not the save (also the M key and the pause menu).
 - **Coach calls lines:** the coach picks your seven before every point (also in the pause menu).
-- **Offense style** for quick games and for your head coach program.
+- **Offense style** for your program (quick games pick theirs on the pre-game screen).
 
 ## Controls (laptop)
 | Input | Action |

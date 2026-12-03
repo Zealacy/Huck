@@ -290,6 +290,7 @@ html.touch #ui input:not([type=checkbox]){min-height:44px}
 html.touch .ahint{display:block;grid-column:1/-1;font-size:calc(var(--u)*12);margin-top:calc(var(--u)*-5)}
 /* long screens keep their buttons on screen everywhere (on touch screens every panel does) */
 .panel.long{padding-bottom:0}
+.qdiff{gap:calc(var(--u)*10);align-items:center;flex-wrap:wrap}
 [data-call],[data-swap]{white-space:nowrap}
 .panel.long>:last-child:not(.actions){margin-bottom:calc(var(--u)*18)}
 .panel.long>.actions{position:sticky;bottom:0;z-index:3;background:var(--panel);margin:0 calc(var(--u)*-22);padding:calc(var(--u)*8) calc(var(--u)*22) calc(var(--u)*12);box-shadow:0 calc(var(--u)*-2) 0 var(--panel-2)}
@@ -332,7 +333,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 41.2 · Dec 3';
+const VERSION='Version 41.3 · Dec 3';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -496,9 +497,21 @@ const SET={diff:'normal',dyn:0,muted:false};
 try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted}catch(e){}
 muted=SET.muted;
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(SET))}catch(e){}}
+// Settings are per save: a head coach program keeps its own difficulty, Dynamic level and coach-called lines
+// (CAR.set, carried in its save and its save code). SET and AUTO_LINES are what quick games use. Sound belongs
+// to the device.
+function setOf(career){
+  if(!(career&&CAR&&CAR.mode==='coach'))return{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
+  return CAR.set||(CAR.set={diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES});
+}
+function storeSet(career,k,v){
+  if(career&&CAR&&CAR.mode==='coach'){setOf(true)[k]=v;saveProgram();return}
+  if(k==='auto')setAutoLines(v);else{SET[k]=v;saveSettings()}
+}
 const diffL=()=>G&&G.diff?G.diff.L:0;
 const oppBoost=L=>L>=0?1.1*L:1.4*L; // rating points added to every opponent's on-field ratings
 const diffWord=L=>L<=-.7?'like Easy':L<=-.25?'between Easy and Normal':L<.25?'like Normal':L<.7?'between Normal and Hard':L<=1.05?'like Hard':'a notch past Hard';
+const diffFrom=s=>({mode:s.diff,L:s.diff==='dynamic'?s.dyn:DIFFS[s.diff].L});
 const diffLabel=d=>!d?'':d.mode==='dynamic'?`Dynamic, playing ${diffWord(d.L)} right now`:DIFFS[d.mode].name;
 // after each point on Dynamic: a step up for a point you win, a bigger one down for a point you lose, and an extra
 // nudge when the game is getting lopsided
@@ -506,7 +519,7 @@ function adaptDifficulty(won){
   const d=G&&G.diff;if(!d||d.mode!=='dynamic')return;
   const m=G.score[0]-G.score[1];
   d.L=clamp(d.L+(won?.06+(m>=3?.04:0):-.08-(m<=-3?.04:0)),-DYN_MAX,DYN_MAX);
-  SET.dyn=d.L;saveSettings();
+  storeSet(G.career,'dyn',d.L);
 }
 function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){
@@ -717,9 +730,9 @@ function newMatch(o){
   G.meCol={j:me.team.c1,s:me.team.c2};
   G.oppCol=colorClose(me.team.c1,opp.team.c1)?{j:'#ece6d6',s:opp.team.c1}:{j:opp.team.c1,s:opp.team.c2};
   G.savedLines=o.savedLines||null;G.cond=o.cond||1;
-  G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&AUTO_LINES;G.lastLine=null;G.toasts=[];
+  G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&setOf(G.career).auto;G.lastLine=null;G.toasts=[];
   // the difficulty is locked in for this game (Dynamic starts from wherever it was left)
-  G.diff=G.demo?null:{mode:SET.diff,L:SET.diff==='dynamic'?SET.dyn:DIFFS[SET.diff].L};
+  G.diff=G.demo?null:diffFrom(setOf(G.career));
   for(const p of me.ro.concat(opp.ro))G.en[p.id]=100;
   for(const p of me.ro)G.stats[p.id]={g:0,a:0,c:0,ct:0,to:0,d:0};
   G.myLine=coachPick(me.ro,'O');G.oppLine=coachPick(opp.ro,'D');
@@ -955,7 +968,7 @@ function showLineCall(kind){
     }));
     on('lcgo',()=>{
       if(sel.size!==7)return;
-      if(autoChk){G.autoLines=true;setAutoLines(true)}
+      if(autoChk){G.autoLines=true;storeSet(G.career,'auto',true)}
       G.myLine=ro.filter(p=>sel.has(p.id));startPoint(kind);
     });
     if(focusId){const nb=ui.querySelector(`.lc[data-id="${focusId}"]`);if(nb)nb.focus({preventScroll:true})}
@@ -2199,7 +2212,7 @@ function togglePause(){
     <button class="btn alt" id="phow">How to play</button>
     <button class="btn alt" id="pquit">${G.career?'Forfeit this game':'Quit to title'}</button></div></div>`;
   document.getElementById('resume').addEventListener('click',togglePause);
-  document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;setAutoLines(G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
+  document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;storeSet(G.career,'auto',G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
   document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;SET.muted=muted;saveSettings();e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
   document.getElementById('phow').addEventListener('click',()=>showHow(()=>{G.paused=false;togglePause()}));
   document.getElementById('pquit').addEventListener('click',()=>{
@@ -2698,7 +2711,7 @@ function showTitle(){
       <button class="btn alt" id="quick">Quick game</button>
       <button class="btn alt" id="how">How to play</button>
     </div>
-    <div class="menu2"><button class="btn alt small" id="sett">Settings</button><button class="btn alt small" id="codes">Save codes</button>${canInstall()?`<button class="btn alt small" id="inst">${touchUI||PHONE?'Add to Home Screen':'Install app'}</button>`:''}</div>
+    <div class="menu2"><button class="btn alt small" id="codes">Save codes</button>${canInstall()?`<button class="btn alt small" id="inst">${touchUI||PHONE?'Add to Home Screen':'Install app'}</button>`:''}</div>
     <p class="foot">${touchUI?'Touch the field to aim, lift to throw.':'Built for laptops: mouse or trackpad to aim, keyboard for the rest. <span class="kbd">M</span> mutes.'} · ${VERSION}</p>
   </div></div>`);
   on('contk',()=>{CAR=K;saveProgram();showCoachHub()}); // saving keeps anything a load filled in (an old save's first JV)
@@ -2707,7 +2720,6 @@ function showTitle(){
   on('quick',()=>showTeamPick('Quick game','Pick your team',null,id=>showTeamPick('Quick game','Pick the opponent',id,opp=>quickPregame(id,opp))));
   on('how',()=>showHow(showTitle));
   on('codes',()=>showSaveCodes(showTitle));
-  on('sett',()=>showSettings(showTitle));
   on('inst',()=>{if(installEvt){const e=installEvt;installEvt=null;e.prompt();Promise.resolve(e.userChoice).then(()=>{if(onTitle())showTitle()}).catch(()=>{})}else showInstall(showTitle)});
 }
 function showHow(back){
@@ -2744,7 +2756,7 @@ function showHow(back){
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>Settings on the main menu: difficulty (Easy, Normal, Hard, or Dynamic, which adjusts after every point to how you're doing), sound, coach-called lines and offense styles. The difficulty is locked once a game starts.</li>
+        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
     </div>
@@ -2774,17 +2786,29 @@ function pregame(o){
   const side=(t,ro,right)=>`<div class="side ${right?'right':''}">${jersey(t)}<h2>${esc(t.name)}</h2><div class="dim">${esc(t.city)}, ${t.st}</div>
     <div class="ratings">OVR <b>${teamRating(ro).toFixed(1)}</b> · OFF <b>${teamOff(starters(ro)).toFixed(1)}</b> · DEF <b>${teamDef(starters(ro)).toFixed(1)}</b> · DEPTH <b>${depthRating(ro).toFixed(1)}</b></div>
     <h3>Star players</h3><div class="star-list">${starRows(ro)}</div></div>`;
-  show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*780)">
+  show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*780)">
     <div class="eyebrow">${esc(o.label||'Quick game')}</div>
     <div class="versus">${side(o.me.team,o.me.ro)}<div class="vs">VS</div>${side(o.opp.team,o.opp.ro,true)}</div>
     <div id="stylepick"></div>
-    <p class="small dim">Difficulty: ${diffLabel(G.diff)}. Change it in Settings on the main menu, before a game.</p>
+    ${o.career?`<p class="small dim">Difficulty: ${diffLabel(G.diff)}. Change it in Settings on your program's main screen, before a game.</p>`:'<div id="qdiff"></div>'}
     <p class="conditions">At ${esc(v.name)}, ${esc(v.city)}, ${v.st}. ${G.rain?'Light drizzle':G.pnw?'Overcast':'Clear, sun going down'}. Wind ${G.wind.mph} mph${G.wind.mph>=10?', so hucks will drift':''}. First to ${G.target}, half at ${Math.ceil(G.target/2)}.</p>
     <div class="row between actions"><button class="btn alt" id="pback">Back</button><button class="btn" id="pull" data-primary>Line up <span class="kbd">Enter</span></button></div>
   </div></div>`);
   showStylePicker(document.getElementById('stylepick'),o.career?'coach':'quick',o.career?'ro':'');
+  if(!o.career)quickDiffPicker(document.getElementById('qdiff'));
   on('pback',()=>{if(o.back)o.back();else showTitle()});
   on('pull',()=>{ui.innerHTML='';SFX.whistle();nextPoint()});
+}
+// a quick game's difficulty, picked on its pregame screen (and remembered for the next quick game)
+function quickDiffPicker(el){
+  if(!el)return;
+  const d=SET.diff;
+  const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
+  el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>`;
+  el.querySelectorAll('[data-qdiff]').forEach(b=>b.addEventListener('click',()=>{
+    if(G.phase!=='idle')return; // only before the game
+    SET.diff=b.dataset.qdiff;saveSettings();G.diff=diffFrom(setOf(false));SFX.click();quickDiffPicker(el);
+  }));
 }
 function quickPregame(myId,oppId){
   const me={team:TEAM(myId),ro:quickTeam(myId).ro},opp={team:TEAM(oppId),ro:quickTeam(oppId).ro};
@@ -2832,6 +2856,8 @@ function migrate(c){
     if(c.season&&c.season.standings&&!c.season.standings[t.id])c.season.standings[t.id]={w:0,l:0,pf:0,pa:0};
   }
   if(c.mode==='coach'&&!Array.isArray(c.jv))c.jv=genJV(c); // saves from before the JV
+  if(c.mode==='coach'){const t=c.set&&typeof c.set==='object'?c.set:{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
+    c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto}}
   for(const p of(c.jv||[]).concat(c.offseason?c.offseason.freshmen||c.offseason.recruits||[]:[]))if(!capsOK(p))setCaps(p,p.pot||ovr(p),Math.random,true);
   return c;
 }
@@ -3109,37 +3135,35 @@ function showSaveCodes(back,msg){
     else go();
   });
 }
-// Settings, from the main menu. Difficulty can't change in the middle of a game (and the main menu is only reachable
-// between games, but the lock is checked here too).
+// A program's settings, from the head coach hub (main screen). Difficulty can't change in the middle of a game
+// (the hub is only reachable between games, but the lock is checked here too).
 function showSettings(back){
   const locked=!!(G&&!G.demo&&G.phase!=='over');
-  const K=CAR&&CAR.mode==='coach'?CAR:loadCoach();
-  if(K&&!CAR)CAR=K; // the program's offense style is saved on the program
-  const d=SET.diff,onoff=v=>v?'On':'Off';
+  const K=CAR&&CAR.mode==='coach'?CAR:null;if(!K){back();return}
+  const S=setOf(true),d=S.diff,onoff=v=>v?'On':'Off';
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*720)">
-    <div class="eyebrow">Main menu</div><h2>Settings</h2>
+    <div class="eyebrow">${esc(TEAM(K.teamId).name)} · Head coach</div><h2>Settings</h2>
+    <p class="small dim">These belong to this program: they're in its save and its save code, and a new program starts fresh.</p>
     <section class="setrow">
       <h3>Difficulty</h3>
       <div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-diff="${k}" aria-pressed="${k===d}" ${locked?'disabled':''}>${DIFFS[k].name}</button>`).join('')}</div>
       <p class="small">${DIFFS[d].note}</p>
-      ${d==='dynamic'?`<div class="dyn"><span class="small dim">Easy</span><div class="meter" role="img" aria-label="Dynamic difficulty: ${diffWord(SET.dyn)}"><i style="left:${Math.round((SET.dyn+DYN_MAX)/(2*DYN_MAX)*100)}%"></i></div><span class="small dim">Hard</span></div>
-        <div class="row"><span class="small">Right now it plays ${diffWord(SET.dyn)}.</span>${Math.abs(SET.dyn)>.01&&!locked?'<button class="btn alt small" id="dynreset">Start it over at Normal</button>':''}</div>`:''}
+      ${d==='dynamic'?`<div class="dyn"><span class="small dim">Easy</span><div class="meter" role="img" aria-label="Dynamic difficulty: ${diffWord(S.dyn)}"><i style="left:${Math.round((S.dyn+DYN_MAX)/(2*DYN_MAX)*100)}%"></i></div><span class="small dim">Hard</span></div>
+        <div class="row"><span class="small">Right now it plays ${diffWord(S.dyn)}.</span>${Math.abs(S.dyn)>.01&&!locked?'<button class="btn alt small" id="dynreset">Start it over at Normal</button>':''}</div>`:''}
       <p class="small ${locked?'gold':'dim'}">${locked?"Locked until this game is over.":"Locked in when a game starts, so it can't change in the middle of one."}</p>
     </section>
-    <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
-      <p class="small dim">${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
-    <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${AUTO_LINES}">${onoff(AUTO_LINES)}</button></div>
+    <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${S.auto}">${onoff(S.auto)}</button></div>
       <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
-    <section class="setrow"><h3>Quick game offense</h3><div id="squick"></div></section>
-    ${K?`<section class="setrow"><h3>${esc(TEAM(K.teamId).name)} offense (head coach)</h3><div id="scoach"></div></section>`:''}
+    <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
+    <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
+      <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
     <div class="row end actions"><button class="btn" id="sback" data-primary>Done</button></div>
   </div></div>`);
-  ui.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{if(locked)return;SET.diff=b.dataset.diff;saveSettings();SFX.click();showSettings(back)}));
-  on('dynreset',()=>{SET.dyn=0;saveSettings();showSettings(back)});
+  ui.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{if(locked)return;storeSet(true,'diff',b.dataset.diff);SFX.click();showSettings(back)}));
+  on('dynreset',()=>{storeSet(true,'dyn',0);showSettings(back)});
   on('ssnd',()=>{muted=!muted;SET.muted=muted;saveSettings();showSettings(back)});
-  on('sauto',()=>{setAutoLines(!AUTO_LINES);showSettings(back)});
-  showStylePicker(document.getElementById('squick'),'quick','');
-  if(K)showStylePicker(document.getElementById('scoach'),'coach','compact');
+  on('sauto',()=>{storeSet(true,'auto',!S.auto);showSettings(back)});
+  showStylePicker(document.getElementById('scoach'),'coach','compact');
   on('sback',back);
 }
 function confirmScreen(title,body,yes,onYes,onNo){
@@ -3152,7 +3176,7 @@ function startCoach(teamId){
   for(const t of TEAMS){prestige[t.id]=t.elite?5:randi(1,5);rosters[t.id]=genRoster(Math.random,prestige[t.id],t.elite)}
   const ro=rosters[teamId];
   CAR={v:1,mode:'coach',teamId,year:1,cc:8,fac:{train:1,cond:1,scout:1},lines:{O:bestLine(ro,'O').map(p=>p.id),D:bestLine(ro,'D').map(p=>p.id)},
-    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert'};
+    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false}};
   CAR.jv=genJV(CAR);
   newSeason();saveProgram();showCoachHub();
 }
@@ -3219,7 +3243,7 @@ function showCoachHub(){
   show(`<div class="screen"><div class="panel hub">
     <div class="row between"><div><div class="eyebrow">Head coach · Year ${CAR.year}</div><h2>${esc(t.name)}</h2>
       <div class="dim">${esc(t.city)}, ${t.st} · ${st.w}-${st.l} this year · ${CAR.titles} title${CAR.titles===1?'':'s'} · ${CAR.totals.w}-${CAR.totals.l} all-time</div></div>
-      <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities">${CAR.cc} CC</span><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
+      <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities">${CAR.cc} CC</span><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
     <div class="hub-grid coach">
       <section class="card">
         <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
@@ -3233,7 +3257,7 @@ function showCoachHub(){
   ui.querySelectorAll('tr[data-pid]').forEach(tr=>{const go=()=>{SFX.click();showCoachPlayer(tr.dataset.pid)};tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}})});
   showStylePicker(document.getElementById('stylepick'),'coach','compact');
   on('kplay',playCoachGame);on('koff',startOffseason);on('kplay2',playCoachGame);on('koff2',startOffseason);
-  on('klines',showLinesEditor);on('kfac',showFacilities);on('khof',showHallOfFame);on('kjv',()=>showJV(showCoachHub));
+  on('ksett',()=>showSettings(showCoachHub));on('klines',showLinesEditor);on('kfac',showFacilities);on('khof',showHallOfFame);on('kjv',()=>showJV(showCoachHub));
   on('kquit',()=>{saveProgram();showTitle()});
   on('kcode',()=>{saveProgram();showSaveCodes(showCoachHub)});
 }
