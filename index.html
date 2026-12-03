@@ -303,6 +303,7 @@ html.touch #ui input:not([type=checkbox]){min-height:44px}
 html.touch .ahint{display:block;grid-column:1/-1;font-size:calc(var(--u)*12);margin-top:calc(var(--u)*-5)}
 /* long screens keep their buttons on screen everywhere (on touch screens every panel does) */
 .panel.long{padding-bottom:0}
+[data-call],[data-swap]{white-space:nowrap}
 .panel.long>:last-child:not(.actions){margin-bottom:calc(var(--u)*18)}
 .panel.long>.actions{position:sticky;bottom:0;z-index:3;background:var(--panel);margin:0 calc(var(--u)*-22);padding:calc(var(--u)*8) calc(var(--u)*22) calc(var(--u)*12);box-shadow:0 calc(var(--u)*-2) 0 var(--panel-2)}
 /* settings */
@@ -346,7 +347,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 41.1 · Dec 3';
+const VERSION='Version 41.2 · Dec 3';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -3274,13 +3275,14 @@ function showCoachPlayer(id,renaming,note){
     ${note?`<p class="gold small" role="status">${esc(note)}</p>`:''}
     <p class="dim small">${atCeil?`Every skill is at its ceiling. Any skill point he earns now becomes a coaching credit for the program${sp?`, and so will his ${sp} leftover after the next game`:''}.`:'Outlined bars are room to grow, dark ones are past his ceiling. Each upgrade adds one point; costs rise with the rating.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
     <div class="career"><b>Career</b> <span>${careerLine(lifeOf(p))}</span><span class="dim">${lifeOf(p).titles} title${lifeOf(p).titles===1?'':'s'}${lifeOf(p).honors.length?' · '+lifeOf(p).honors.map(esc).join(' · '):''} · Hall of Fame: ${Math.min(legacy(lifeOf(p)),HOF_BAR)} / ${HOF_BAR} legacy points</span></div>
-    <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button></div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
+    <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button>${CAR.offseason?'':`<button class="btn alt small" id="pjv" ${CAR.jv.some(q=>q.pos===p.pos)?'':`disabled title="No JV ${POS[p.pos].toLowerCase()}s to call up"`}>Send to JV</button>`}</div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
   </div></div>`);
   ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;const n=leftover(p);CAR.cc+=n;saveProgram();SFX.level();
     showCoachPlayer(p.id,false,n?`He’s maxed out. His ${n} leftover skill point${n===1?'':'s'} became ${n} coaching credit${n===1?'':'s'} for the program.`:'')}}));
   on('pprev',()=>showCoachPlayer(list[(i-1+list.length)%list.length].id));
   on('pnext',()=>showCoachPlayer(list[(i+1)%list.length].id));
   on('pback',showCoachHub);
+  on('pjv',()=>showSwap(p,()=>showCoachPlayer(p.id)));
   on('rename',()=>showCoachPlayer(p.id,true));
   on('rncancel',()=>showCoachPlayer(p.id));
   on('rnsave',()=>{
@@ -3522,17 +3524,57 @@ function finishRoster(){
   on('rhub',showCoachHub);
 }
 // The JV: read-only. They practice and play on their own and grow through the season.
-function showJV(back){
+// Mid-season moves. Varsity is always five handlers, six cutters and three defenders, so a move is a swap at
+// one position: the JV player comes up and takes the varsity player's spot, and the varsity player goes down.
+// The one going down keeps his skill points (the JV coach spends them for him) and leaves your lines.
+function swapJV(up,down){
+  const ro=myRoster();if(up.pos!==down.pos||!CAR.jv.includes(up)||!ro.includes(down))return false;
+  CAR.jv.splice(CAR.jv.indexOf(up),1);ro.splice(ro.indexOf(down),1);
+  const used=new Set(ro.map(q=>q.num));
+  if(used.has(up.num)){let n;do{n=Math.floor(Math.random()*100)}while(used.has(n));up.num=n}
+  delete up.ceilLo;delete up.ceilHi;delete up.jvGain;delete up.yearGain;ro.push(up);
+  down.jvGain=0;CAR.jv.push(down);
+  CAR.lines={O:CAR.lines.O.filter(id=>id!==down.id),D:CAR.lines.D.filter(id=>id!==down.id)};
+  saveProgram();return true;
+}
+// pick who goes the other way: p is the player you started from (on JV: who comes off varsity for him; on
+// varsity: who comes up from JV to replace him)
+function showSwap(p,back){
+  const onJV=CAR.jv.includes(p),pos=POS[p.pos].toLowerCase();
+  const list=(onJV?myRoster():CAR.jv).filter(q=>q.pos===p.pos).sort((a,b)=>onJV?ovr(a)-ovr(b):seenValue(b)-seenValue(a));
+  const S=CAR.season,line=q=>{const ps=S.pstats[q.id];return onJV?(ps?`${ps.g}/${ps.a}/${ps.d}`:'–'):(q.jvGain>.05?'+'+q.jvGain.toFixed(1)+' OVR':'–')};
+  show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*640)">
+    <div class="eyebrow">${esc(TEAM(CAR.teamId).name)} · ${onJV?'Call up':'Send to JV'}</div>
+    <h2>${onJV?`Call up ${esc(pname(p))}`:`Send ${esc(pname(p))} to JV`}</h2>
+    <p class="dim small">${onJV?`${esc(pname(p))} is a ${pos} (${ovr(p).toFixed(1)} OVR, ${'★'.repeat(starsOf(p))}). Varsity carries ${LIMIT[p.pos]} ${pos}s, so one of them goes down to JV to make room. Who goes?`
+      :`Varsity carries ${LIMIT[p.pos]} ${pos}s, so a JV ${pos} comes up to take his spot. Who comes up?`} The player going down keeps his skill points (the JV coach spends them) and comes off your lines.</p>
+    <table class="roster"><thead><tr><th>Player</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th class="n xs">${onJV?'G/A/D':'This season'}</th><th></th></tr></thead><tbody>
+    ${list.map(q=>`<tr><td class="trunc">${esc(pname(q))}</td><td>${YR[q.grade]||''}</td><td class="n">${ovr(q).toFixed(1)}</td><td class="stars">${'★'.repeat(starsOf(q))}</td><td class="stars ceil">${'★'.repeat(starsAt(q.pot||ovr(q)))}</td><td class="n xs ${!onJV&&q.jvGain>.05?'good':'dim'}">${line(q)}</td><td><button class="btn small alt" data-swap="${q.id}">${onJV?'Send down':'Call up'}</button></td></tr>`).join('')}
+    </tbody></table>
+    <div class="row end actions"><button class="btn" id="swback" data-primary>Cancel</button></div>
+  </div></div>`);
+  on('swback',back);
+  ui.querySelectorAll('[data-swap]').forEach(b=>b.addEventListener('click',()=>{
+    const q=list.find(x=>x.id==b.dataset.swap);if(!q)return;
+    const up=onJV?p:q,down=onJV?q:p;
+    if(!swapJV(up,down))return;
+    SFX.click();showJV(showCoachHub,`${pname(up)} is up on varsity. ${pname(down)} goes down to JV.`);
+  }));
+}
+function showJV(back,msg){
   const list=(CAR.jv||[]).slice().sort((a,b)=>('HCD'.indexOf(a.pos)-'HCD'.indexOf(b.pos))||(seenValue(b)-seenValue(a)));
+  const midSeason=!CAR.offseason;
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*760)">
     <div class="eyebrow">${esc(TEAM(CAR.teamId).name)} · JV</div><h2>JV team</h2>
-    <p class="dim small">Freshmen you don't take on varsity play JV. You don't run it: they practice and play on their own and develop through the season, a little slower than they would on varsity. Each offseason you can promote them to fill open varsity spots.</p>
-    <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th class="xs">Best at</th><th class="n">This season</th></tr></thead><tbody>
-    ${list.map(q=>`<tr><td class="trunc">${esc(pname(q))}</td><td class="pos">${q.pos}</td><td>${YR[q.grade]||''}</td><td class="n">${ovr(q).toFixed(1)}</td><td class="stars">${'★'.repeat(starsOf(q))}</td><td class="stars ceil">${'★'.repeat(starsAt(q.pot||ovr(q)))}</td><td class="small xs">${ATTR.slice().sort((a,b)=>q[b]-q[a]).slice(0,2).map(a=>`${ATTR_SHORT[a]} ${q[a]}`).join(', ')}</td><td class="n ${q.jvGain>.05?'good':'dim'}">${q.jvGain>.05?'+'+q.jvGain.toFixed(1)+' OVR':'–'}</td></tr>`).join('')||'<tr><td class="dim">Nobody on JV yet.</td></tr>'}
+    <p class="dim small">Freshmen you don't take on varsity play JV. You don't run it: they practice and play on their own and develop through the season, a little slower than they would on varsity. Each offseason you can promote them to fill open varsity spots${midSeason?', and during the season you can call one up in place of a varsity player at his position (send a varsity player down from his player screen)':''}.</p>
+    ${msg?`<p class="gold small" role="status">${esc(msg)}</p>`:''}
+    <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th class="xs">Best at</th><th class="n">This season</th>${midSeason?'<th></th>':''}</tr></thead><tbody>
+    ${list.map(q=>`<tr><td class="trunc">${esc(pname(q))}</td><td class="pos">${q.pos}</td><td>${YR[q.grade]||''}</td><td class="n">${ovr(q).toFixed(1)}</td><td class="stars">${'★'.repeat(starsOf(q))}</td><td class="stars ceil">${'★'.repeat(starsAt(q.pot||ovr(q)))}</td><td class="small xs">${ATTR.slice().sort((a,b)=>q[b]-q[a]).slice(0,2).map(a=>`${ATTR_SHORT[a]} ${q[a]}`).join(', ')}</td><td class="n ${q.jvGain>.05?'good':'dim'}">${q.jvGain>.05?'+'+q.jvGain.toFixed(1)+' OVR':'–'}</td>${midSeason?`<td><button class="btn small alt" data-call="${q.id}">Call up</button></td>`:''}</tr>`).join('')||'<tr><td class="dim">Nobody on JV yet.</td></tr>'}
     </tbody></table>
     <div class="row end actions"><button class="btn" id="jback" data-primary>Back</button></div>
   </div></div>`);
   on('jback',back);
+  ui.querySelectorAll('[data-call]').forEach(b=>b.addEventListener('click',()=>{const q=CAR.jv.find(x=>x.id==b.dataset.call);if(q)showSwap(q,()=>showJV(back))}));
 }
 
 // ---------------------------------------------------------------- layout + boot
