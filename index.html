@@ -351,7 +351,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 42 · Dec 3';
+const VERSION='Version 43 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -511,16 +511,16 @@ const DIFFS={
   hard:{name:'Hard',L:1,note:'Sharper defenders who close faster and win more contests, a mark that gets more hands on throws, a little less room for error on your throws, and drives that finish more often.'},
   dynamic:{name:'Dynamic',note:'Starts at Normal and moves after every point: win points and it gets tougher, lose them and it eases off, settling where you win a few more points than you lose. It remembers where you left off, game to game.'},
 };
-const SET={diff:'normal',dyn:0,muted:false};
-try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted}catch(e){}
+const SET={diff:'normal',dyn:0,muted:false,ring:false};
+try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted;SET.ring=!!v.ring}catch(e){}
 muted=SET.muted;
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(SET))}catch(e){}}
 // Settings are per save: a head coach program keeps its own difficulty, Dynamic level and coach-called lines
 // (CAR.set, carried in its save and its save code). SET and AUTO_LINES are what quick games use. Sound belongs
 // to the device.
 function setOf(career){
-  if(!(career&&CAR&&CAR.mode==='coach'))return{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
-  return CAR.set||(CAR.set={diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES});
+  if(!(career&&CAR&&CAR.mode==='coach'))return{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES,ring:SET.ring};
+  return CAR.set||(CAR.set={diff:'normal',dyn:0,auto:false,ring:false});
 }
 function storeSet(career,k,v){
   if(career&&CAR&&CAR.mode==='coach'){setOf(true)[k]=v;saveProgram();return}
@@ -582,6 +582,7 @@ cvs.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('mousedown',e=>{
   if(fromTouch())return;
   audio();canvasPoint(e);input.in=true;
+  if(ringLive()&&!ui.firstElementChild){ringPress();return}
   if(!canAim())return;
   const a=mouseAim(e.shiftKey||e.button===2);
   throwDisc(a.huck?'huck':'flat',a.tx,a.ty,false);
@@ -591,6 +592,7 @@ window.addEventListener('keydown',e=>{
   const typing=e.target&&e.target.tagName==='INPUT';
   if(typing){if(e.key==='Enter'){const b=ui.querySelector('[data-primary]');if(b&&!b.disabled){e.preventDefault();b.click()}}return}
   const k=e.key.toLowerCase();
+  if(k===' '&&ringLive()&&!ui.firstElementChild){e.preventDefault();ringPress();return}
   if(k===' '&&G&&!G.demo&&!G.paused&&!ui.firstElementChild){e.preventDefault();pivotFake();return}
   if(k==='t'){callTimeout();return}
   if((k==='q'||k==='e')&&G&&!G.demo&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
@@ -674,6 +676,7 @@ function touchAim(){
 cvs.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse')return;
   e.preventDefault();lastTouchT=performance.now();
+  if(ringLive()&&!ui.firstElementChild){ringPress();return}
   if(TOUCH.on)return; // one aiming thumb at a time
   TOUCH.on=true;TOUCH.id=e.pointerId;TOUCH.moved=false;
   try{cvs.setPointerCapture(e.pointerId)}catch(_){}
@@ -748,7 +751,7 @@ function newMatch(o){
   G.meCol={j:me.team.c1,s:me.team.c2};
   G.oppCol=colorClose(me.team.c1,opp.team.c1)?{j:'#ece6d6',s:opp.team.c1}:{j:opp.team.c1,s:opp.team.c2};
   G.savedLines=o.savedLines||null;G.cond=o.cond||1;
-  G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&setOf(G.career).auto;G.lastLine=null;G.toasts=[];
+  G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&setOf(G.career).auto;G.ringOn=!G.demo&&!!setOf(G.career).ring;G.lastLine=null;G.toasts=[];
   // the difficulty is locked in for this game (Dynamic starts from wherever it was left)
   G.diff=G.demo?null:diffFrom(setOf(G.career));
   for(const p of me.ro.concat(opp.ro))G.en[p.id]=100;
@@ -1854,7 +1857,9 @@ function onFeet(e,f,r0,reach){
   return'';
 }
 function updateFlight(dt){
-  const f=G.flight;f.t+=dt;
+  const f=G.flight;
+  if(f.held){if(ringHold(f))return;f.held=false} // hanging at his fingertips, waiting on the ring
+  f.t+=dt;
   const{x,y,z,late}=discAt(f,f.t);
   G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);
   const[ux,uy]=dirAt(f,f.t); // the way it's actually travelling decides who's in front of whom
@@ -1873,6 +1878,7 @@ function updateFlight(dt){
     turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f,sub});return;
   }
   if(f.t<.07)return;
+  ringCheck(f);
   const contacts=[];
   for(const e of G.off){
     if(e.idx===f.thrower||f.touched.has(e))continue;
@@ -1901,12 +1907,14 @@ function updateFlight(dt){
     if(dd<r)contacts.push({e,dd,dive:dd>r0});
   }
   if(!contacts.length)return;
+  if(ringHold(f)){f.held=true;f.t-=dt;return} // wait for the press, the disc at his fingertips
   contacts.sort((a,b)=>a.dd-b.dd);
   const offC=contacts.find(c=>c.e.side==='off'),defC=contacts.find(c=>c.e.side==='def');
   const thrP=G.off[f.thrower].p;
   if(offC&&defC&&f.type==='huck'){
     // both under it: a sky battle, won by whoever is better positioned underneath and jumps higher
-    const pD=contest(offC.e,x,y,ux,uy,offC.dd,true,late,d=>d!==defC.e).pD;
+    let pD=contest(offC.e,x,y,ux,uy,offC.dd,true,late,d=>d!==defC.e).pD;
+    const RE=f.ring&&f.ring.e===offC.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d,.02,.97);
     const tx0=G.off[f.thrower].x;faceTo(defC.e,tx0);
     if(Math.random()>=pD){act(defC.e,'sky');doCatch(offC.e,f,'SKYED!')}
     else{faceTo(offC.e,tx0);act(offC.e,'sky');turnover({label:'SKYED!',x,y,by:defC.e,kind:'d',f})}
@@ -1916,13 +1924,14 @@ function updateFlight(dt){
   const c=contacts[0];f.touched.add(c.e);
   if(c.e.side==='def'){
     // he got to it first, so he's in front of the throw: usually a D
-    const own=c.e.idx===f.rcv;
-    const pD=own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6);
+    const own=c.e.idx===f.rcv,RE=f.ring?ringResult(f):null;
+    const pD=(RE?RE.d>1?1.1:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6));
     if(Math.random()<pD){turnover({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f});if(c.dive)maybeInjury(c.e,.05)}
     else{faceTo(c.e,G.off[f.thrower].x);act(c.e,'block')}
   }else{
     const huck=f.type==='huck';
-    const{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
+    let{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
+    const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d,.02,.97);
     if(by&&Math.random()<pD){
       const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
       faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':byDive?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(byDive)maybeInjury(by,.05);return}
@@ -1932,11 +1941,92 @@ function updateFlight(dt){
     // he won the position battle; now he just has to hang on
     // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck, a layout or a toe
     // catch make them likelier
-    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL());
+    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL())*(RE?RE.drop:1);
     const pc=1-clamp(miss*.5,.006,.33);
-    if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':null);if(c.dive)maybeInjury(c.e,.05)}
+    if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':huck&&f.ring&&f.ring.grade==='perfect'?'SKYED!':null);if(c.dive)maybeInjury(c.e,.05)}
     else turnover({label:'DROP',x,y,kind:'drop',recv:c.e,f});
   }
+}
+// The catch ring (a setting, off by default). When one of your throws is coming down contested (his defender
+// is in the race for it, or someone is standing on the spot), play slows and a ring closes in on the receiver.
+// It closes at the moment he'll get his hands to it. Press (Space, a click, a tap on the field) as it closes:
+// PERFECT and GOOD swing the battle for the disc and the catch his way, EARLY or LATE swing them the other way,
+// and doing nothing leaves it a little worse than his ratings alone. The window is wider for better hands
+// (and, on a huck, a better jump), and narrower on harder difficulties. It's graded against when he actually
+// gets there, so the ring is only the guide.
+const RING_LEAD=.55,RING_SLOW=.42;
+const RING_EFFECT={perfect:{d:.3,drop:.3},good:{d:.7,drop:.8},early:{d:1.5,drop:2},late:{d:1.5,drop:2},none:{d:1.35,drop:1.7}};
+function ringWin(p,huck){return clamp((.05+p.hnd*.005+(huck?p.jmp*.003:.015))*(1-.18*diffL()),.035,.16)} // seconds, each side, for GOOD
+// when he'll get his hands to it: run him toward where he's headed and find the first moment it's in his reach
+function predictContact(f,e){
+  const reach=1.9+e.p.jmp*.09,r0=1.15+e.p.hnd*.03;let x=e.x,y=e.y;const sp=(e.speed||6)*1.05,dt=1/60;
+  for(let t=f.t;t<=f.T+.7;t+=dt){
+    const c=discAt(f,t);if(c.z<=0)return t;
+    const tx=e.state==='chase'?e.tx:x,ty=e.state==='chase'?e.ty:y,dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),st=Math.min(d,sp*dt);
+    if(d>1e-6){x+=dx/d*st;y+=dy/d*st}
+    if(c.z<=reach&&Math.hypot(c.x-x,c.y-y)<r0+(c.late?.65:0)+RING_REACH)return t;
+  }
+  return f.T;
+}
+let RING_REACH=.35; // he reaches out for it a little before his feet get there
+function ringCheck(f){
+  if(!G.ringOn||G.demo||f.ring!==undefined||f.rcv<0)return;
+  const e=G.off[f.rcv];if(!e)return;
+  const tc=predictContact(f,e);if(tc-f.t>RING_LEAD)return;
+  f.ring=null; // decided once per throw
+  if(tc-f.t<.2)return; // too late to show anything fair
+  const huck=f.type==='huck';
+  const{pD}=contest(e,f.tx,f.ty,f.ux,f.uy,dist(e.x,e.y,f.tx,f.ty),huck,false,d=>d.idx===f.thrower&&f.t<.4);
+  // or a defender is right there: on him, or on the spot he's running to (a little further out on a huck, where
+  // the defender has longer to close)
+  const R0=huck?3.2:2.6,mx=e.state==='chase'?e.tx:f.tx,my=e.state==='chase'?e.ty:f.ty;
+  const near=G.def.some(d=>d.idx!==f.thrower&&(dist(d.x,d.y,e.x,e.y)<R0||dist(d.x,d.y,mx,my)<R0||dist(d.x,d.y,f.tx,f.ty)<R0));
+  if(pD<.15&&!near)return;
+  f.ring={e,t0:f.t,tc,w:ringWin(e.p,huck),press:null,grade:null,clock:0};
+  beep(660,.05,'triangle',.03);
+}
+const ringLive=()=>!!(G&&G.flight&&G.flight.ring&&G.flight.ring.press==null&&!G.paused);
+function ringPress(){
+  const R=G.flight.ring;R.press=R.t0+R.clock;
+  R.shown=ringGrade(R,R.tc);fx('grade',R.e.x,R.e.y,0,{e:R.e,txt:R.shown.toUpperCase(),col:R.shown==='perfect'?PAL.gold:R.shown==='good'?PAL.sea:PAL.red});
+  if(R.shown==='perfect')beep(880,.08,'triangle',.04);else if(R.shown==='good')beep(740,.06,'triangle',.03);else beep(200,.08,'square',.03);
+}
+function ringGrade(R,at){
+  if(R.press==null)return'none';
+  const err=R.press-at;
+  return Math.abs(err)<=R.w*.45?'perfect':Math.abs(err)<=R.w?'good':err<0?'early':'late';
+}
+// at the moment of contact: the grade that counts, from when it really happened
+function ringResult(f){
+  const R=f.ring;if(!R)return null;
+  if(R.grade)return RING_EFFECT[R.grade];
+  R.grade=ringGrade(R,R.tc);
+  if(R.grade==='none'&&R.t0+R.clock<R.tc-R.w*1.5)R.grade='skip'; // he got there well before the ring said: no penalty
+  G.ringLog=(G.ringLog||[]);G.ringLog.push({g:R.grade,err:f.t-R.tc});
+  if(R.grade==='skip')return null;
+  if(!R.shown)fx('grade',R.e.x,R.e.y,0,{e:R.e,txt:'TOO LATE',col:PAL.red});
+  return RING_EFFECT[R.grade];
+}
+// he's got there and the ring is still closing with no press: the disc hangs at his hands until you press or the
+// window runs out, so a press in time always counts
+function ringHold(f){
+  const R=f.ring;if(!R||R.press!=null||R.grade)return false;
+  const at=R.t0+R.clock;if(at<R.tc-R.w*1.5)return false; // far too early for the ring: just play it out
+  return at<R.tc+R.w;
+}
+function drawRing(){
+  const f=G.flight;if(!f||!f.ring)return;
+  const R=f.ring,e=R.e,X=sx(e.x),Y=sy(e.y)-7*P,span=Math.max(.05,R.tc-R.t0);
+  const k=clamp(R.clock/span,0,1.25),inner=11,rad=t=>inner+34*(1-t);
+  ctx.save();ctx.lineWidth=2;
+  // the sweet spot, as a band around the inner circle (wider for better hands)
+  const bw=34*R.w/span;
+  ctx.strokeStyle='rgba(255,209,102,.28)';ctx.lineWidth=Math.max(2,bw*2);ctx.beginPath();ctx.arc(X,Y,inner,0,Math.PI*2);ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle=PAL.gold;ctx.beginPath();ctx.arc(X,Y,inner,0,Math.PI*2);ctx.stroke();
+  if(R.press==null){ctx.strokeStyle=PAL.chalk;ctx.beginPath();ctx.arc(X,Y,Math.max(2,rad(k)),0,Math.PI*2);ctx.stroke()}
+  else{const pk=clamp((R.press-R.t0)/span,0,1.25);ctx.strokeStyle=R.shown==='perfect'?PAL.gold:R.shown==='good'?PAL.sea:PAL.red;ctx.beginPath();ctx.arc(X,Y,Math.max(2,rad(pk)),0,Math.PI*2);ctx.stroke()}
+  ctx.restore();
+  if(R.press==null&&R.clock<.25)text(touchUI?'TAP!':'SPACE!',X,Y-inner-40,9,PAL.chalk,'center');
 }
 function resetChases(){
   for(const o of G.off)if(o.state==='chase'){o.state='clear';o.timer=1.2}
@@ -2047,6 +2137,7 @@ function liveLogic(dt){
   }
 }
 function update(dt){
+  if(G.flight&&G.flight.ring&&G.flight.ring.grade==null){dt*=RING_SLOW;G.flight.ring.clock+=dt} // the ring is closing: slow motion
   G.t+=dt;
   updateFx(dt);
   if(G.banner){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null}
@@ -2226,11 +2317,13 @@ function togglePause(){
     <p class="small dim">Difficulty: ${diffLabel(G.diff)}. It's locked until this game is over.</p>
     <button class="btn" data-primary id="resume">Resume <span class="kbd">Esc</span></button>
     <button class="btn alt" id="pauto">Coach calls lines: ${G.autoLines?'On':'Off'}</button>
+    <button class="btn alt" id="pring">Catch ring: ${G.ringOn?'On':'Off'}</button>
     <button class="btn alt" id="psnd">Sound: ${muted?'Off':'On'}</button>
     <button class="btn alt" id="phow">How to play</button>
     <button class="btn alt" id="pquit">${G.career?'Forfeit this game':'Quit to title'}</button></div></div>`;
   document.getElementById('resume').addEventListener('click',togglePause);
   document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;storeSet(G.career,'auto',G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
+  document.getElementById('pring').addEventListener('click',e=>{G.ringOn=!G.ringOn;storeSet(G.career,'ring',G.ringOn);e.currentTarget.textContent=`Catch ring: ${G.ringOn?'On':'Off'}`});
   document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;SET.muted=muted;saveSettings();e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
   document.getElementById('phow').addEventListener('click',()=>showHow(()=>{G.paused=false;togglePause()}));
   document.getElementById('pquit').addEventListener('click',()=>{
@@ -2375,7 +2468,7 @@ function pickDance(){const ks=Object.keys(DANCES).filter(k=>k!==lastDance);retur
 function dancePose(A){const D=DANCES[A.v]||DANCES.disco,f=D.f[Math.floor(A.t/D.beat)%D.f.length];return{...f,hand:D.hand}}
 // a layout goes the way he's running (or at the disc if he's barely moving)
 function diveDir(e,x){return Math.abs(e.vx)>.5?Math.sign(e.vx):x>=e.x?1:-1}
-function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95}[kind]||.3,s:Math.random()},o||{}))}
+function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95,grade:1.1}[kind]||.3,s:Math.random()},o||{}))}
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
@@ -2438,6 +2531,7 @@ function drawFx(){
     else if(p.kind==='hit'){
       const r=4+k*11;rect(X-3,Y-3,6,6,k<.3?PAL.chalk:PAL.gold);
       for(let i=0;i<8;i++){const a=i*Math.PI/4+p.s;rect(X+Math.cos(a)*r-1,Y+Math.sin(a)*r*.7-1,i%2?2:3,i%2?2:3,i%2?PAL.sunset:PAL.gold)}
+    }else if(p.kind==='grade'){const e=p.e,w=p.txt.length*7+12;rect(sx(e.x)-w/2,sy(e.y)-13*P-40-k*10,w,14,'rgba(11,18,26,.8)');text(p.txt,sx(e.x),sy(e.y)-13*P-30-k*10,9,p.col,'center',false)
     }else if(p.kind==='call'){const e=p.e;rect(sx(e.x)-26,sy(e.y)-13*P-24-k*6,52,12,'rgba(11,18,26,.75)');text(p.txt,sx(e.x),sy(e.y)-13*P-15-k*6,8,PAL.gold,'center',false)
     }else if(p.kind==='toe'){const X0=sx(p.x),Y0=sy(p.y);rect(X0-1,Y0-7,3,14,PAL.chalk);rect(X0-3,Y0-1,7,3,PAL.gold) // the goal line lights up under his foot
     }else if(p.kind==='note'){const nx=X+p.side*(4+k*6)+Math.round(Math.sin(k*9)*2),ny=Y-Math.round(k*16),c=p.s<.5?PAL.gold:PAL.chalk;
@@ -2681,7 +2775,7 @@ function render(){
   for(const[e,c]of ents)drawPlayer(e,c);
   if(G.phase!=='defense'&&G.phase!=='wait'&&G.phase!=='idle')drawDisc();
   drawFx();
-  G.aimR=null;drawAim();drawOpenDots();
+  G.aimR=null;drawAim();drawOpenDots();drawRing();
   if(G.rain){ctx.fillStyle='rgba(200,215,230,.45)';for(const r of G.rainDrops)ctx.fillRect(Math.round(r.x),Math.round(r.y),1,7)}
   drawHUD();drawBanner();
   if(note){note.t-=1/60;text(note.s.toUpperCase(),W/2,H-30,PHONE?15:12,PAL.chalk,'center');if(note.t<=0)note=null}
@@ -2774,6 +2868,7 @@ function showHow(back){
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
+        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often, early or late loses it more often.</li>
         <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
@@ -2822,11 +2917,14 @@ function quickDiffPicker(el){
   if(!el)return;
   const d=SET.diff;
   const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
-  el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>`;
+  el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>
+    <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">Time contested catches yourself.</span></div>`;
   el.querySelectorAll('[data-qdiff]').forEach(b=>b.addEventListener('click',()=>{
     if(G.phase!=='idle')return; // only before the game
     SET.diff=b.dataset.qdiff;saveSettings();G.diff=diffFrom(setOf(false));SFX.click();quickDiffPicker(el);
   }));
+  const qr=el.querySelector('#qring');
+  if(qr)qr.addEventListener('click',()=>{if(G.phase!=='idle')return;SET.ring=!SET.ring;saveSettings();G.ringOn=SET.ring;SFX.click();quickDiffPicker(el)});
 }
 function quickPregame(myId,oppId){
   const me={team:TEAM(myId),ro:quickTeam(myId).ro},opp={team:TEAM(oppId),ro:quickTeam(oppId).ro};
@@ -2885,7 +2983,7 @@ function migrate(c){
     for(const p of(c.rosters[c.teamId]||[]).concat(c.jv))if(p.cap&&!ATTR.some(a=>p[a]<10&&p[a]<p.cap[a]))p.sp=0;
   }
   if(c.mode==='coach'){const t=c.set&&typeof c.set==='object'?c.set:{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
-    c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto}}
+    c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto,ring:!!t.ring}}
   for(const p of(c.jv||[]).concat(c.offseason?c.offseason.freshmen||c.offseason.recruits||[]:[]))if(!capsOK(p))setCaps(p,p.pot||ovr(p),Math.random,true);
   return c;
 }
@@ -3215,6 +3313,8 @@ function showSettings(back){
     </section>
     <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${S.auto}">${onoff(S.auto)}</button></div>
       <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
+    <section class="setrow"><div class="row between"><h3>Catch ring</h3><button class="btn alt small" id="sring" aria-pressed="${!!S.ring}">${onoff(S.ring)}</button></div>
+      <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc, bad timing loses it. Off: his ratings decide on their own.</p></section>
     <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
     <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
       <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
@@ -3224,6 +3324,7 @@ function showSettings(back){
   on('dynreset',()=>{storeSet(true,'dyn',0);showSettings(back)});
   on('ssnd',()=>{muted=!muted;SET.muted=muted;saveSettings();showSettings(back)});
   on('sauto',()=>{storeSet(true,'auto',!S.auto);showSettings(back)});
+  on('sring',()=>{storeSet(true,'ring',!S.ring);showSettings(back)});
   showStylePicker(document.getElementById('scoach'),'coach','compact');
   on('sback',back);
 }
@@ -3237,7 +3338,7 @@ function startCoach(teamId){
   for(const t of TEAMS){prestige[t.id]=t.elite?5:randi(1,5);rosters[t.id]=genRoster(Math.random,prestige[t.id],t.elite)}
   const ro=rosters[teamId];
   CAR={v:1,mode:'coach',teamId,year:1,cc:8,fac:{train:1,cond:1,scout:1,feeder:1},wear:{},size:BASE_SIZE,lines:{O:bestLine(ro,'O').map(p=>p.id),D:bestLine(ro,'D').map(p=>p.id)},
-    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false}};
+    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false,ring:false}};
   CAR.jv=genJV(CAR);
   newSeason();saveProgram();showCoachHub();
 }
@@ -3692,7 +3793,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint()};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT};
 })();
 </script>
 </body>
