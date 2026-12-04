@@ -351,7 +351,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 43.1 · Dec 4';
+const VERSION='Version 44 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -823,7 +823,7 @@ function toast(s){if(!G||G.demo)return;G.toasts.push({s,t:3.4});if(G.toasts.leng
 function clearTimers(){if(G)for(const t of G.timers)clearTimeout(t)}
 function later(fn,ms){const t=setTimeout(fn,ms);G.timers.push(t);return t}
 
-function banner(text,sub,col,dur){if(G.demo)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2}}
+function banner(text,sub,col,dur,y){if(G.demo)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2,y}}
 const stallSec=()=>.85*(1-.05*Math.max(0,diffL()-1)); // a second-ish per count, quicker on Doom and Edward's Despair
 function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
@@ -2076,8 +2076,17 @@ function goal(e,thrEnt,toe){
   SFX.score();
   banner('POINT!',toe?`${pname(e.p)} toes it in, from ${pname(thrEnt.p)}`:`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.gold,1.8);
   G.phase='dead';G.deadT=2.0;G.after=()=>{G.nextReceiver=1;afterPoint()};
-  // a close game (within three points with this one on the board): he dances once the catch is done
-  if(Math.abs(G.score[0]-G.score[1])<=3){
+  // a legendary celly (every goal he scores), or in a close game (within three points with this one on the
+  // board) a dance, once the catch is done
+  const lg=legendOf(e.p);
+  if(lg){
+    const left=e.act?Math.max(0,e.act.d-e.act.t):0,d=LEG_LEN[lg];
+    if(lg==='fish')for(const o of G.off){if(o!==e){o.queued=null;act(o,'legend',{v:'fish',d,t:-left,ph:Math.random()})}}
+    actNext(e,'legend',{v:lg,d,dir:thrEnt.x>=e.x?1:-1,ph:Math.random(),lead:true});
+    G.deadT=Math.max(G.deadT,left+d+.7);
+    if(G.banner&&sy(e.y)<H-120)G.banner.y=H-46; // drop the banner to the bottom so it doesn't hide his celly
+  }
+  else if(Math.abs(G.score[0]-G.score[1])<=3){
     const left=e.act?Math.max(0,e.act.d-e.act.t):0;
     actNext(e,'dance',{v:pickDance(),dir:thrEnt.x>=e.x?1:-1});
     G.deadT=Math.max(G.deadT,left+ACT_LEN.dance+.35);
@@ -2471,7 +2480,7 @@ function pickDance(){const ks=Object.keys(DANCES).filter(k=>k!==lastDance);retur
 function dancePose(A){const D=DANCES[A.v]||DANCES.disco,f=D.f[Math.floor(A.t/D.beat)%D.f.length];return{...f,hand:D.hand}}
 // a layout goes the way he's running (or at the disc if he's barely moving)
 function diveDir(e,x){return Math.abs(e.vx)>.5?Math.sign(e.vx):x>=e.x?1:-1}
-function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95,grade:1.1}[kind]||.3,s:Math.random()},o||{}))}
+function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95,grade:1.1,smoke:1.3,feather:1.6,poof:.45,spark:.6}[kind]||.3,s:Math.random()},o||{}))}
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
@@ -2501,9 +2510,11 @@ function updateFx(dt){
     const A=e.act;if(!A)continue;A.t+=dt;
     if(A.k==='layout'&&A.t>LAY_AIR&&A.t<LAY_UP&&Math.random()<dt*16)fx('dust',e.x-A.face*rand(.2,1.4),e.y+rand(-.3,.3),0);
     if(A.k==='dance'&&(A.nt=(A.nt??.15)-dt)<=0){A.nt=.42;fx('note',e.x+rand(-.5,.5),e.y,2.9,{side:(A.ns=-(A.ns||1))})}
+    if(A.k==='legend'&&A.t>=0)legendTick(e,A,dt);
     if(A.t>=A.d){e.act=null;if(e.queued){const q=e.queued;e.queued=null;act(e,q.k,q.o)}}
   }
   if(G.fx){for(const p of G.fx)p.t+=dt;G.fx=G.fx.filter(p=>p.t<p.d)}
+  if(G.shake>0)G.shake-=dt;
   const L=G.loose;
   if(L&&G.holder<0&&!G.flight){
     const d=G.disc;d.x+=L.vx*dt;d.y+=L.vy*dt;d.z+=L.vz*dt;L.vz-=14*dt;
@@ -2539,21 +2550,145 @@ function drawFx(){
     }else if(p.kind==='toe'){const X0=sx(p.x),Y0=sy(p.y);rect(X0-1,Y0-7,3,14,PAL.chalk);rect(X0-3,Y0-1,7,3,PAL.gold) // the goal line lights up under his foot
     }else if(p.kind==='note'){const nx=X+p.side*(4+k*6)+Math.round(Math.sin(k*9)*2),ny=Y-Math.round(k*16),c=p.s<.5?PAL.gold:PAL.chalk;
       rect(nx+2,ny,1,6,c);rect(nx+2,ny,3,1,c);rect(nx,ny+5,3,2,c) // a little eighth note floating up
+    }else if(p.kind==='smoke'){const r=3+k*9,ox=Math.sin(p.s*20)*k*8;ctx.globalAlpha=.75*(1-k);ctx.fillStyle=p.s<.5?'#d9d6cf':'#b7b3ab';ctx.beginPath();ctx.arc(X+ox,Y-k*6,r,0,Math.PI*2);ctx.fill()
+    }else if(p.kind==='feather'){const fx0=X+Math.sin(k*9+p.s*6)*6,fy=Y+k*26;rect(fx0-2,fy,5,1,'#f6f4ee');rect(fx0-1,fy-1,3,1,'#f6f4ee');rect(fx0+2,fy+1,1,1,'#cfd3d8')
+    }else if(p.kind==='poof'){for(let i=0;i<10;i++){const a=i*Math.PI/5+p.s,r=4+k*16;ctx.fillStyle=i%2?PAL.chalk:'#cfd3d8';ctx.beginPath();ctx.arc(X+Math.cos(a)*r,Y-10+Math.sin(a)*r*.7,4*(1-k)+1,0,Math.PI*2);ctx.fill()}
+    }else if(p.kind==='spark'){const a=p.a??p.s*Math.PI*2,r=k*(p.r||40);rect(X+Math.cos(a)*r-1,Y+Math.sin(a)*r*.8-1-(p.up||0)*k,3,3,k<.4?PAL.gold:PAL.sunset)
     }else if(p.kind==='dust'){for(let i=0;i<3;i++){const ox=(i-1)*4+Math.sin(p.s*9+i)*2,oy=-k*9-i;rect(sx(p.x)+ox-1,sy(p.y)+oy-2,3,3,'#cdbb92')}}
     ctx.globalAlpha=1;
   }
 }
+// ---------------------------------------------------------------- legendary cellys
+const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
+const legendHoverY=Y=>Math.max(CROP+30,Y-26-110); // where things hang in the sky above him (clear of a phone's trimmed sky)
+// sounds and particles, by time
+function legendTick(e,A,dt){
+  const t=A.t,at=k=>{A.s=A.s||{};if(!A.s[k]&&t>=+k){A.s[k]=1;return true}return false};
+  if(A.v==='ufo'){
+    if(at('0'))beep(520,.6,'sine',.035,380);
+    if(at('1'))beep(180,1.5,'sine',.035,120);
+    if(at('2.7')){beep(400,.55,'triangle',.04,1400)}
+  }else if(A.v==='rocket'){
+    if(t<.55&&Math.random()<dt*14)fx('spark',e.x,e.y,1.2,{r:14,a:rand(0,Math.PI*2)});
+    if(at('0.55')){fx('poof',e.x,e.y,0);beep(300,.12,'square',.04,500)}
+    if(at('0.95'))beep(80,.6,'sawtooth',.05,30);
+    if(at('1.25'))beep(110,1.7,'sawtooth',.05,1000);
+    if(t>.75&&Math.random()<dt*(t>1.25?26:14)){const a=t<1.25?0:280*(t-1.25)**2+30*(t-1.25);fx('smoke',e.x+rand(-.6,.6),e.y+rand(-.3,.3),Math.max(0,(a-8)/ZH))}
+  }else if(A.v==='wings'){
+    if(at('0'))[523,659,784,1047,1319].forEach((f,i)=>beep(f,.22,'triangle',.04,0,i*.07));
+    if(t>.5&&t<3.3&&Math.random()<dt*5){const L=legendPose(e,A);fx('feather',e.x+(L.dx||0)/PPY,e.y,(L.lift||0)/ZH+2)}
+    if(at('3.35'))[1047,784,1319].forEach((f,i)=>beep(f,.15,'triangle',.035,0,i*.08));
+  }else if(A.v==='fish'){
+    if(at('0'))fx('poof',e.x,e.y,0);
+    if(at(String(+(A.d-.25).toFixed(2))))fx('poof',e.x,e.y,0);
+    if(A.lead){const n=Math.floor(t*1.8+(A.ph||0));if(n!==A.hop){A.hop=n;if(t>.2&&t<A.d-.3)beep(260+Math.random()*120,.12,'square',.03,420)}}
+  }else if(A.v==='meteor'){
+    if(at('0.35'))beep(1500,1.1,'sine',.03,-1200);
+    if(at('1.45')){G.shake=.45;beep(70,.6,'sawtooth',.07,-30);beep(1800,.18,'square',.04,-600);
+      for(let i=0;i<16;i++)fx('spark',e.x,e.y,3.4,{a:-Math.PI*rand(.05,.95),r:rand(30,70),up:rand(0,20)});fx('hit',e.x,e.y,3.2)}
+    if(at('2.1'))SFX.level();
+  }
+}
+// what he looks like at this moment: lifted, moved, hidden, a fish, his arms, his wings, where the disc is
+function legendPose(e,A){
+  const t=A.t,v=A.v,o={};
+  if(v==='ufo'){
+    o.arms=t>.5?'up':null;
+    if(t>1){const Y=sy(e.y),top=Y-26,rise=Math.max(20,top-(legendHoverY(Y)+6));o.lift=rise*ease((t-1)/1.4);o.dx=Math.sin(t*11)*1.5}
+    if(t>2.42)o.hide=true;
+  }else if(v==='rocket'){
+    if(t<.55){o.dip=1;o.dx=Math.sin(t*90)}else o.hide=true;
+  }else if(v==='wings'){
+    o.wings=t<.5?ease(t/.5):t>3.3?1-ease((t-3.3)/.5):1;o.flap=t>.5&&t<3.3?Math.floor(t*9)%2:0;
+    if(t>.5&&t<3.3){const u=(t-.5)/2.8,s=Math.sin(Math.PI*u);o.lift=s*58+Math.sin(4*Math.PI*u)*10*s;o.dx=Math.sin(2*Math.PI*u)*52*s;o.face=Math.cos(2*Math.PI*u)>=0?1:-1;o.arms='spread'}
+    else o.arms=t>.2?'up':null;
+  }else if(v==='fish'){
+    o.fish=t>.12&&t<A.d-.12;
+  }else if(v==='meteor'){
+    o.arms=t<.35?null:t<1.0?'point':t<2.0?'shield':'flex';o.dip=t>1.45&&t<1.75?1:0;
+    o.disc=(X,Y)=>{const top=Y-26;if(t>=1.0&&t<2.0)return{x:X,y:top-8+(o.dip?2:0),spin:false,held:true};if(t>=2.0)return{x:X+(A.face||1)*9,y:top-4,spin:true};return{x:X+(A.face||1)*9,y:top+10,spin:false,held:true}};
+  }
+  return o;
+}
+// big white wings on his back: up or down on the beat, growing in as they sprout
+function drawWings(X,y,g,flap){
+  const up=[[3,-3,6,4],[7,-9,6,6],[11,-15,6,6],[15,-19,6,5],[19,-21,4,3],[5,1,8,3],[11,-3,7,3]];
+  const down=[[3,-1,6,4],[8,1,7,4],[13,3,7,4],[18,6,5,3],[22,8,3,2],[6,4,8,2]];
+  const parts=flap?down:up;
+  for(const sd of[-1,1])for(const[dx,dy,w,h]of parts){
+    const x=sd>0?X+dx*g:X-(dx+w)*g;rect(x,y+dy*g,w*g,h*g,'#f6f4ee');rect(x,y+(dy+h)*g-1,w*g,1,'#cfd3d8');
+  }
+}
+// a fish in team colors, flopping: hops on a beat, flips over each time, tail flicking on the grass
+function drawFish(e,col,A,X,Y){
+  const t=A.t,ph=A.ph||0,hp=(t*1.8+ph)%1,n=Math.floor(t*1.8+ph);
+  const air=hp<.55,h=air?Math.round(20*Math.sin(Math.PI*hp/.55)):0,f=n%2?1:-1,tailUp=air?1:Math.floor(t*12)%2;
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(X-10,Y-2,20,4);
+  const L=X-11,T=Y-12-h;
+  const q=(c,r,w,hh,color)=>{const cc=f===1?c:11-c-w;ctx.fillStyle=color;ctx.fillRect(L+cc*P,T+r*P,w*P,hh*P)};
+  q(2,1,7,4,col.j);q(1,2,1,2,col.j);q(9,2,1,2,col.j);                 // body
+  q(3,4,6,1,'#f3efe2');                                               // pale belly
+  q(4,0,3,1,col.s);q(5,5,2,1,col.s);                                  // fins
+  q(0,tailUp?0:2,1,2,col.s);q(0,tailUp?3:4,1,2,col.s);q(1,tailUp?1:3,1,1,col.s); // tail
+  q(8,2,1,1,'#fff');q(8,2,1,1,PAL.ink);ctx.fillStyle='#fff';ctx.fillRect(L+(f===1?8:2)*P,T+2*P,1,1); // eye
+  q(10,3,1,1,PAL.ink);                                                // mouth, gasping
+  if(!air&&Math.floor(t*6+ph*5)%3===0)rect(X+(f===1?12:-14),Y-6,2,2,'#9fd8ff');
+}
+// everything around him: the UFO and its beam, the rocket, the meteor
+function drawLegends(){
+  for(const e of G.off){
+    const A=e.act;if(!A||A.k!=='legend'||A.t<0)continue;
+    const t=A.t,X=sx(e.x),Y=sy(e.y),top=Y-26;
+    if(A.v==='ufo'){
+      const hy=legendHoverY(Y);let ux=X,uy=t<.9?lerp(CROP-40,hy,ease(t/.9)):hy+Math.sin(t*4)*2;
+      if(t>2.7){const k=t-2.7;ux+=k*k*620;uy-=k*k*300}
+      if(t>1&&t<2.5){const fl=.22+.06*Math.sin(t*30);ctx.fillStyle=`rgba(170,255,200,${fl})`;ctx.beginPath();ctx.moveTo(ux-9,uy+6);ctx.lineTo(ux+9,uy+6);ctx.lineTo(X+18,Y+2);ctx.lineTo(X-18,Y+2);ctx.closePath();ctx.fill();
+        for(let i=0;i<3;i++){const r=((t*1.6+i/3)%1),yy=lerp(Y,uy+8,r),w=lerp(16,8,r);rect(ux+(X-ux)*(1-r)-w,yy,w*2,1,'rgba(220,255,230,.55)')}}
+      ctx.fillStyle='#5e6b78';ctx.beginPath();ctx.ellipse(ux,uy+3,26,6,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#a9b6c2';ctx.beginPath();ctx.ellipse(ux,uy,26,6,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(111,208,193,.9)';ctx.beginPath();ctx.ellipse(ux,uy-3,11,8,0,Math.PI,0);ctx.fill();
+      rect(ux-3,uy-9,6,5,'#7bd36b');rect(ux-2,uy-8,1,1,PAL.ink);rect(ux+1,uy-8,1,1,PAL.ink);  // a little green pilot
+      for(let i=0;i<5;i++){const c=[PAL.gold,PAL.red,PAL.sea][(i+Math.floor(t*8))%3];rect(ux-20+i*10-1,uy+1,3,2,c)}
+    }else if(A.v==='rocket'&&t>=.55){
+      const a=t<1.25?0:280*(t-1.25)**2+30*(t-1.25),jx=t<1.25?Math.round(Math.sin(t*70)):0,bx=X+jx,by=Y-2-a; // by: the bottom of the rocket
+      if(by<-60)continue;
+      const col=e.side==='off'?G.meCol:G.oppCol;
+      if(t>.95){const fl=Math.floor(t*24)%2,len=t<1.25?6:16+fl*6;rect(bx-4,by,8,len*.5,PAL.gold);rect(bx-3,by+len*.5,6,len*.35,PAL.sunset);rect(bx-2,by+len*.85,4,len*.3,PAL.red)}
+      rect(bx-5,by-30,10,26,PAL.chalk);rect(bx-5,by-16,10,4,col.j);                           // body and a team stripe
+      rect(bx-4,by-34,8,4,PAL.red);rect(bx-3,by-37,6,3,PAL.red);rect(bx-1,by-39,2,2,PAL.red);  // nose cone
+      rect(bx-3,by-27,6,6,'#9fd8ff');rect(bx-2,by-26,4,4,SKIN[e.p.skin]||'#d9a066');rect(bx,by-25,1,1,PAL.ink); // his face in the window
+      rect(bx-9,by-10,4,8,col.s);rect(bx+5,by-10,4,8,col.s);rect(bx-2,by-6,4,4,col.s);           // fins
+      if(t<.8){const k=(t-.55)/.25;ctx.globalAlpha=1-k;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by-18,12+k*16,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}  // the flash as he turns into it
+    }else if(A.v==='meteor'&&t>=.35){
+      const sx0=X-300,sy0=CROP-30,ix=X,iy=top-18;
+      const pos=tt=>{if(tt<1.45){const k=((tt-.35)/1.1)**1.6;return[lerp(sx0,ix,k),lerp(sy0,iy,k)]}const k=tt-1.45;return[ix+k*460,iy-k*330+k*k*60]};
+      if(t<2.6){
+        for(let j=8;j>=1;j--){const tt=t-j*.035;if(tt<.35)continue;const[x,y]=pos(tt),r=7-j*.6;ctx.globalAlpha=.75-j*.08;ctx.fillStyle=j<3?PAL.gold:j<6?PAL.sunset:PAL.red;ctx.beginPath();ctx.arc(x,y,Math.max(1,r),0,Math.PI*2);ctx.fill()}
+        ctx.globalAlpha=1;const[mx,my]=pos(t),sz=t<1.45?12:9;
+        rect(mx-sz/2,my-sz/2,sz,sz,'#6b5a4e');rect(mx-sz/2+2,my-sz/2+2,3,3,'#4a3d35');rect(mx+1,my,3,2,'#4a3d35');rect(mx-sz/2,my-sz/2,sz,1,PAL.gold);
+        if(t>1.45){for(const[dx,dy,s2]of[[-1,1,.7],[1,-.4,.5]]){const k=t-1.45,fx0=mx+dx*k*120,fy0=my+dy*k*90+k*k*80;rect(fx0-3,fy0-3,6*s2+2,6*s2+2,'#6b5a4e')}}
+      }
+      if(t>1.38&&t<1.75){const k=(t-1.38)/.37;ctx.globalAlpha=1-k;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X,top-12,6+k*34,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
+      if(t<1.45){ctx.globalAlpha=.12*ease((t-.35)/1.1);rect(0,0,W,H,PAL.sunset);ctx.globalAlpha=1}
+    }
+  }
+}
 function drawPlayer(e,col){
-  const X=sx(e.x),Y=sy(e.y);if(X<-30||X>W+30)return;
   const A=e.act,at=A?clamp(A.t/A.d,0,1):0;
+  const LG=A&&A.k==='legend'&&A.t>=0?legendPose(e,A):null;           // a legendary celly: this moment's pose
+  const X0=sx(e.x),X=X0+(LG&&LG.dx||0),Y=sy(e.y);if(X<-60||X>W+60)return;
+  if(LG&&e.idx===G.holder&&G.off[G.holder]===e)e.discAt=LG.disc?LG.disc(X,Y):{x:X0-(A.face||1)*13,y:Y-3,spin:false};
+  if(LG&&LG.hide)return;
+  if(LG&&LG.fish){drawFish(e,col,A,X,Y);return}
   ctx.fillStyle='rgba(0,0,0,.28)';
   if(A&&A.k==='layout'&&A.t<LAY_UP){ctx.fillRect(X-15,Y-2,30,4);drawLayout(e,col,A,X,Y);return}
   ctx.fillRect(X-8,Y-2,16,4);ctx.fillRect(X-5,Y-3,10,6);
   const D=A&&A.k==='dance'?dancePose(A):null;                       // celebrating: this beat's pose
-  const lift=A&&A.k==='sky'?Math.round(16*Math.sin(Math.PI*at)):D?D.lift||0:0; // up in the air; the shadow stays on the grass
+  const lift=LG?Math.round(LG.lift||0):A&&A.k==='sky'?Math.round(16*Math.sin(Math.PI*at)):D?D.lift||0:0; // up in the air; the shadow stays on the grass
   const kneel=!!(A&&A.k==='layout');                                 // getting back up after a layout
-  const toe=!!(A&&A.k==='toe'),dip=D?D.dip||0:toe&&at<.75?1:0,lean=D?D.lean||0:dip; // toe catch: crouched, leaning out over the line
-  const left=X-7,top=Y-(13-dip)*P-lift+(kneel?3*P:0),f=D&&D.flip?-A.face:A?A.face:e.face;
+  const toe=!!(A&&A.k==='toe'),dip=LG?LG.dip||0:D?D.dip||0:toe&&at<.75?1:0,lean=D?D.lean||0:LG?0:dip; // toe catch: crouched, leaning out over the line
+  const left=X-7,top=Y-(13-dip)*P-lift+(kneel?3*P:0),f=LG&&LG.face?LG.face:D&&D.flip?-A.face:A?A.face:e.face;
+  if(LG&&LG.wings)drawWings(X,top+4*P,LG.wings,LG.flap);
   const skin=SKIN[e.p.skin],hair=HAIR[e.p.hair];
   const px=(c,r,w,h,color)=>{const cc=f===1?c:7-c-w;ctx.fillStyle=color;ctx.fillRect(left+cc*P,top+r*P,w*P,h*P)};
   const ub=(c,r,w,h,color)=>px(c+lean,r,w,h,color); // upper body: shifted forward when he leans
@@ -2575,6 +2710,14 @@ function drawPlayer(e,col){
     // where the disc goes: on his finger, or set down on the grass behind him
     const hc=D.hand?D.hand[0]+lean:0;
     e.discAt=D.hand?{x:left+(f===1?hc:7-hc-1)*P+P/2,y:top+D.hand[1]*P-4,spin:true}:{x:X-A.face*13,y:Y-3,spin:false}; // (stays put when a dance turns him round)
+  }
+  else if(LG){
+    if(LG.arms==='up'){px(1,-2,1,5,skin);px(5,-2,1,5,skin)}                    // reaching for the sky
+    else if(LG.arms==='point'){px(6,0,1,4,skin);px(7,-2,1,2,skin);px(0,4,1,3,skin)} // pointing up at it
+    else if(LG.arms==='shield'){px(1,-3,1,6,skin);px(5,-3,1,6,skin)}           // the disc held up over his head
+    else if(LG.arms==='spread'){px(-1,3,2,1,skin);px(6,3,2,1,skin);px(-2,2,1,1,skin);px(8,2,1,1,skin)} // arms out, flying
+    else if(LG.arms==='flex'){px(-1,2,1,2,skin);px(-1,4,2,1,skin);px(7,2,1,2,skin);px(6,4,2,1,skin)}  // both biceps
+    else{px(0,4,1,3,skin);px(6,5,1,2,skin)}
   }
   else if(A&&!kneel){
     if(A.k==='throw'){if(A.t<.07){px(-1,4,2,1,skin);px(6,5,1,2,skin)}else{px(6,4,3,1,skin);px(0,4,1,3,skin)}} // wind back, then the arm whips through
@@ -2602,9 +2745,9 @@ function drawDisc(){
   ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X-4,Y-1,8,3);
   let Z=Y-Math.round(d.z*ZH)-6;
   const hA=!fl&&G.holder>=0?G.off[G.holder].act:null;
-  if(hA&&hA.k==='dance'&&G.off[G.holder].discAt){
-    const a=G.off[G.holder].discAt,X0=Math.round(a.x),Z0=Math.round(a.y);
-    if(!a.spin){ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X0-5,Z0+2,11,2)}
+  if(hA&&(hA.k==='dance'||hA.k==='legend'&&hA.t>=0)&&G.off[G.holder].discAt){
+    const a=G.off[G.holder].discAt;if(a.none)return;const X0=Math.round(a.x),Z0=Math.round(a.y);
+    if(!a.spin&&!a.held){ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(X0-5,Z0+2,11,2)}
     rect(X0-5,Z0,10,3,PAL.chalk);rect(X0-3,Z0-1,6,1,PAL.chalk);rect(X0-4,Z0+3,8,1,'#b9b5a6');
     if(a.spin){const s=Math.floor(G.t*18)%4;rect(X0-4+s*2,Z0+1,2,1,PAL.sunset)} // the logo whipping round
     return;
@@ -2763,7 +2906,7 @@ function drawHUD(){
 function drawBanner(){
   const b=G.banner;if(!b)return;
   const k=clamp((b.d-b.t)/.18,0,1),size=Math.round(lerp(20,46,k));
-  const y=FT+120;
+  const y=b.y||FT+120;
   rect(0,y-size-14,W,size+(b.sub?44:26),'rgba(11,18,26,.55)');
   text(b.text,W/2,y,size,b.col,'center');
   if(b.sub)text(b.sub.toUpperCase(),W/2,y+24,13,PAL.chalk,'center');
@@ -2772,11 +2915,16 @@ let note=null;
 function flashNote(s){note={s,t:1.2}}
 function render(){
   if(!G){rect(0,0,W,H,PAL.night);return}
+  const shook=G.shake>0;if(shook){ctx.save();ctx.translate(Math.round(rand(-4,4)*Math.min(1,G.shake*3)),Math.round(rand(-3,3)*Math.min(1,G.shake*3)))}
+  try{renderScene()}finally{if(shook)ctx.restore()}
+}
+function renderScene(){
   drawSky();drawField();drawGroundLayer();
   const ents=G.off.map(e=>[e,G.meCol]).concat(G.def.map(e=>[e,G.oppCol]));
   ents.sort((a,b)=>a[0].y-b[0].y);
   for(const[e,c]of ents)drawPlayer(e,c);
   if(G.phase!=='defense'&&G.phase!=='wait'&&G.phase!=='idle')drawDisc();
+  drawLegends();
   drawFx();
   G.aimR=null;drawAim();drawOpenDots();drawRing();
   if(G.rain){ctx.fillStyle='rgba(200,215,230,.45)';for(const r of G.rainDrops)ctx.fillRect(Math.round(r.x),Math.round(r.y),1,7)}
@@ -2871,6 +3019,7 @@ function showHow(back){
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
+        <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. It shows on his player screen.</li>
         <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often, early or late loses it more often.</li>
         <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
@@ -2984,6 +3133,7 @@ function migrate(c){
     c.size=clamp(Math.round(+c.size||BASE_SIZE),BASE_SIZE,MAX_SIZE);
     // excess skill points don't exist: a maxed-out player holds none
     for(const p of(c.rosters[c.teamId]||[]).concat(c.jv))if(p.cap&&!ATTR.some(a=>p[a]<10&&p[a]<p.cap[a]))p.sp=0;
+    unlockLegends(c); // players who already qualify
   }
   if(c.mode==='coach'){const t=c.set&&typeof c.set==='object'?c.set:{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
     c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto,ring:!!t.ring}}
@@ -3137,6 +3287,29 @@ function canUpgrade(p,a){return p[a]<10&&(p.cap?p[a]<p.cap[a]:(ATTR.reduce((t,k)
 const maxedOut=p=>!ATTR.some(a=>canUpgrade(p,a)); // nothing left to upgrade: every skill is at its ceiling
 // a maxed-out player is done developing: he doesn't earn skill points, and any he was holding are gone
 function capSP(p){if(maxedOut(p))p.sp=0}
+// Legendary cellys. A player rated 9.0 or better with every skill at its ceiling unlocks one, picked at random
+// (from the ones nobody else on the roster has yet, while there are any), and does it after every goal he scores
+// from then on. Each player only ever has the one.
+const LEGENDS={ufo:'UFO abduction',rocket:'Rocket launch',wings:'Angel wings',fish:'Fish out of water',meteor:'Meteor shield'};
+const LEG_LEN={ufo:3.7,rocket:3.4,wings:3.8,fish:3.4,meteor:3.3};
+const legendReady=p=>!!p&&!!p.cap&&ovr(p)>=9-1e-9&&maxedOut(p);
+const capAvg=p=>p.cap?ATTR.reduce((t,a)=>t+p.cap[a],0)/ATTR.length:(p.pot||ovr(p));
+function pickLegend(taken){const ks=Object.keys(LEGENDS),fresh=ks.filter(k=>!taken.has(k));return pick(fresh.length?fresh:ks)}
+// a program's players who've just earned one get it now (returns who, for the screens that announce it)
+function unlockLegends(c=CAR){
+  if(!c||c.mode!=='coach')return[];
+  const ro=c.rosters[c.teamId]||[],taken=new Set(ro.map(q=>q.celly).filter(k=>LEGENDS[k])),got=[];
+  for(const q of ro){if(q.celly&&!LEGENDS[q.celly])delete q.celly;if(!q.celly&&legendReady(q)){q.celly=pickLegend(taken);taken.add(q.celly);got.push(q)}}
+  return got;
+}
+// the one he does on the field (quick-game players who qualify get one from their name, so it never changes)
+function legendOf(ep){
+  const b=ep&&(ep.base||ep);if(!b)return null;
+  if(b.celly&&LEGENDS[b.celly])return b.celly;
+  if(CAR&&CAR.mode==='coach'&&G&&G.career)return null;
+  if(!legendReady(b))return null;
+  const ks=Object.keys(LEGENDS);let h=0;for(const ch of String(b.first)+b.last+b.num)h=(h*31+ch.charCodeAt(0))>>>0;return ks[h%ks.length];
+}
 
 // ---------------------------------------------------------------- roster limits, freshmen and the JV
 // Varsity starts at 14: five handlers, six cutters, three defenders (bigger with bought spots). Freshmen are free. Every offseason the open
@@ -3447,12 +3620,13 @@ function showCoachPlayer(id,renaming,note){
     <div class="row between"><span>Now <span class="stars">${starStr(starsOf(p))}</span> <span class="dim">OVR ${ovr(p).toFixed(1)}</span></span><span>Ceiling <span class="stars">${starStr(starsAt(p.pot||ovr(p)))}</span> <span class="dim">OVR ${(p.pot||ovr(p)).toFixed(1)}</span></span></div>
     ${rows}
     ${note?`<p class="gold small" role="status">${esc(note)}</p>`:''}
+    ${p.celly&&LEGENDS[p.celly]?`<p class="small"><span class="gold">★ Legendary celly: ${LEGENDS[p.celly]}.</span> <span class="dim">He does it after every goal he scores.</span></p>`:capAvg(p)>=9-1e-9?`<p class="small dim">Legendary celly: unlocks when he’s maxed out (every skill at its ceiling) at 9.0 OVR or better.</p>`:''}
     <p class="dim small">${atCeil?'Every skill is at its ceiling. He’s done developing, so he doesn’t earn skill points any more.':'Outlined bars are room to grow, dark ones are past his ceiling. Each upgrade adds one point; costs rise with the rating.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
     <div class="career"><b>Career</b> <span>${careerLine(lifeOf(p))}</span><span class="dim">${lifeOf(p).titles} title${lifeOf(p).titles===1?'':'s'}${lifeOf(p).honors.length?' · '+lifeOf(p).honors.map(esc).join(' · '):''} · Hall of Fame: ${Math.min(legacy(lifeOf(p)),HOF_BAR)} / ${HOF_BAR} legacy points</span></div>
     <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button>${CAR.offseason?'':`<button class="btn alt small" id="pjv" ${CAR.jv.some(q=>q.pos===p.pos)?'':`disabled title="No JV ${POS[p.pos].toLowerCase()}s to call up"`}>Send to JV</button>`}</div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
   </div></div>`);
-  ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;const done=maxedOut(p);capSP(p);saveProgram();SFX.level();
-    showCoachPlayer(p.id,false,done?'He’s maxed out: every skill is at its ceiling, so he’s done earning skill points.':'')}}));
+  ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;const done=maxedOut(p);capSP(p);const lg=unlockLegends().includes(p);saveProgram();SFX.level();
+    showCoachPlayer(p.id,false,lg?`Legendary celly unlocked: ${LEGENDS[p.celly]}! He’s maxed out at ${ovr(p).toFixed(1)} OVR, and he’ll do it after every goal he scores.`:done?'He’s maxed out: every skill is at its ceiling, so he’s done earning skill points.':'')}}));
   on('pprev',()=>showCoachPlayer(list[(i-1+list.length)%list.length].id));
   on('pnext',()=>showCoachPlayer(list[(i+1)%list.length].id));
   on('pback',showCoachHub);
@@ -3695,6 +3869,7 @@ function finishRoster(){
   const ids=new Set(ro.map(q=>q.id));
   CAR.lines={O:CAR.lines.O.filter(id=>ids.has(id)),D:CAR.lines.D.filter(id=>ids.has(id))};
   CAR.year++;CAR.cc+=2;CAR.offseason=null;
+  const legends=unlockLegends();
   newSeason();saveProgram();
   const byId=id=>ro.find(q=>q.id===id)||CAR.jv.find(q=>q.id===id);
   const jumps=O.gains.filter(g=>!g.jv&&byId(g.id)).sort((a,b)=>b.d-a.d).slice(0,6);
@@ -3703,6 +3878,7 @@ function finishRoster(){
     <div class="eyebrow">Year ${CAR.year} · ${esc(my.name)}</div><h2>Offseason report</h2>
     <h3>Biggest jumps</h3>
     <div class="small">${jumps.map(g=>{const q=byId(g.id);return`${esc(pname(q))} +${g.d.toFixed(1)} OVR ${'★'.repeat(starsOf(q))}`}).join('<br>')||'Nobody improved much. A bigger training center helps.'}</div>
+    ${legends.length?`<h3>Legendary cellys</h3><div class="small gold">${legends.map(q=>`${esc(pname(q))}: ${LEGENDS[q.celly]}`).join('<br>')}</div>`:''}
     <h3>New on varsity</h3>
     <div class="small">${promoted.map(q=>`${esc(pname(q))} (${q.pos}, promoted from JV)`).concat(signed.map(q=>`${esc(pname(q))} (${q.pos}, ${q.walkon?'walk-on':'freshman'})`)).join('<br>')||'Nobody new: every spot was already filled.'}</div>
     <h3>JV</h3>
@@ -3724,7 +3900,7 @@ function swapJV(up,down){
   delete up.ceilLo;delete up.ceilHi;delete up.jvGain;delete up.yearGain;ro.push(up);
   down.jvGain=0;CAR.jv.push(down);
   CAR.lines={O:CAR.lines.O.filter(id=>id!==down.id),D:CAR.lines.D.filter(id=>id!==down.id)};
-  saveProgram();return true;
+  unlockLegends();saveProgram();return true;
 }
 // an open varsity spot (one you bought) at his position: he comes straight up, nobody goes down
 function callUp(up){
@@ -3733,7 +3909,7 @@ function callUp(up){
   const used=new Set(ro.map(q=>q.num));
   if(used.has(up.num)){let n;do{n=Math.floor(Math.random()*100)}while(used.has(n));up.num=n}
   delete up.ceilLo;delete up.ceilHi;delete up.jvGain;delete up.yearGain;ro.push(up);
-  saveProgram();return true;
+  unlockLegends();saveProgram();return true;
 }
 // pick who goes the other way: p is the player you started from (on JV: who comes off varsity for him; on
 // varsity: who comes up from JV to replace him)
@@ -3796,7 +3972,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts()};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly)};
 })();
 </script>
 </body>
