@@ -336,7 +336,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 45 · Dec 4';
+const VERSION='Version 45.1 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1903,7 +1903,7 @@ function updateFlight(dt){
   if(offC&&defC&&f.type==='huck'){
     // both under it: a sky battle, won by whoever is better positioned underneath and jumps higher
     let pD=contest(offC.e,x,y,ux,uy,offC.dd,true,late,d=>d!==defC.e).pD;
-    const RE=f.ring&&f.ring.e===offC.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d,.02,.97);
+    const RE=f.ring&&f.ring.e===offC.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d+(RE.miss?RING_MISS_D:0),.02,.97);
     const tx0=G.off[f.thrower].x;faceTo(defC.e,tx0);
     if(Math.random()>=pD){act(defC.e,'sky');doCatch(offC.e,f,'SKYED!')}
     else{faceTo(offC.e,tx0);act(offC.e,'sky');turnover({label:'SKYED!',x,y,by:defC.e,kind:'d',f})}
@@ -1914,13 +1914,13 @@ function updateFlight(dt){
   if(c.e.side==='def'){
     // he got to it first, so he's in front of the throw: usually a D
     const own=c.e.idx===f.rcv,RE=f.ring?ringResult(f):null;
-    const pD=(RE?RE.d>1?1.1:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6));
+    const pD=(RE?RE.miss?1.3:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6));
     if(Math.random()<pD){defPlay({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f},z,c.dive);if(c.dive)maybeInjury(c.e,.05)}
     else{faceTo(c.e,G.off[f.thrower].x);if(c.dive)act(c.e,'layout',{dir:diveDir(c.e,x)});else act(c.e,'block')} // he gets there but can't get a hand on it
   }else{
     const huck=f.type==='huck';
     let{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
-    const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d,.02,.97);
+    const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d+(RE.miss?RING_MISS_D:0),.02,.97);
     if(by&&Math.random()<pD){
       const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
       faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');
@@ -1933,8 +1933,8 @@ function updateFlight(dt){
     // he won the position battle; now he just has to hang on
     // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck, a layout or a toe
     // catch make them likelier
-    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL())*(RE?RE.drop:1);
-    const pc=1-clamp(miss*.5,.006,.33);
+    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL())*(RE?RE.drop:1)+(RE&&RE.miss?RING_MISS_DROP:0);
+    const pc=1-clamp(miss*.5,.006,RE&&RE.miss?.65:.33); // a missed ring can make it a likely drop
     if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':huck&&f.ring&&f.ring.grade==='perfect'?'SKYED!':null);if(c.dive)maybeInjury(c.e,.05);
       if(by&&!huck&&!by.act){const d=dist(by.x,by.y,x,y);if(d>.5+by.p.def*.03&&d<4&&Math.random()<(pD>.1?.55:d<3?.3:0))layoutAt(by,x,y,d)}} // a bid that comes up empty
     else turnover({label:'DROP',x,y,kind:'drop',recv:c.e,f});
@@ -2014,7 +2014,8 @@ function downOnGrass(e,dt){if(!(e.act&&e.act.k==='layout'&&e.act.t<LAY_UP))retur
 // (and, on a huck, a better jump), and narrower on harder difficulties. It's graded against when he actually
 // gets there, so the ring is only the guide.
 const RING_LEAD=.55,RING_SLOW=.42;
-const RING_EFFECT={perfect:{d:.3,drop:.3},good:{d:.7,drop:.8},early:{d:1.5,drop:2},late:{d:1.5,drop:2},none:{d:1.35,drop:1.7}};
+const RING_MISS_D=.25,RING_MISS_DROP=.5; // and on top of that, a miss gives his defender (and the drop) a flat extra chance
+const RING_EFFECT={perfect:{d:.3,drop:.3},good:{d:.7,drop:.8},early:{d:2.6,drop:6,miss:1},late:{d:2.6,drop:6,miss:1},none:{d:2.4,drop:5.5,miss:1}}; // a miss costs a lot
 function ringWin(p,huck){return clamp((.05+p.hnd*.005+(huck?p.jmp*.003:.015))*(1-.18*diffL()),.035,.16)} // seconds, each side, for GOOD
 // when he'll get his hands to it: run him toward where he's headed and find the first moment it's in his reach
 function predictContact(f,e){
@@ -3081,8 +3082,8 @@ function showHow(back){
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
         <li>A D doesn't always end it. Sometimes the defender catches it clean, but usually he knocks it loose, and a loose disc is live until it hits the ground: catch it and you keep it (in the end zone, that's a goal), but if one of them catches it, it's an interception. Players bid on loose and contested discs with layouts even when they won't get there.</li>
-        <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. It shows on his player screen.</li>
-        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often, early or late loses it more often.</li>
+        <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
+        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often. Miss it (early, late, or no press) and he's much less likely to come down with it.</li>
         <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
@@ -3355,7 +3356,6 @@ function capSP(p){if(maxedOut(p))p.sp=0}
 const LEGENDS={ufo:'UFO abduction',rocket:'Rocket launch',wings:'Angel wings',fish:'Fish out of water',meteor:'Meteor shield'};
 const LEG_LEN={ufo:3.7,rocket:3.4,wings:3.8,fish:3.4,meteor:3.3};
 const legendReady=p=>!!p&&!!p.cap&&ovr(p)>=9-1e-9&&maxedOut(p);
-const capAvg=p=>p.cap?ATTR.reduce((t,a)=>t+p.cap[a],0)/ATTR.length:(p.pot||ovr(p));
 function pickLegend(taken){const ks=Object.keys(LEGENDS),fresh=ks.filter(k=>!taken.has(k));return pick(fresh.length?fresh:ks)}
 // a program's players who've just earned one get it now (returns who, for the screens that announce it)
 function unlockLegends(c=CAR){
@@ -3364,13 +3364,10 @@ function unlockLegends(c=CAR){
   for(const q of ro){if(q.celly&&!LEGENDS[q.celly])delete q.celly;if(!q.celly&&legendReady(q)){q.celly=pickLegend(taken);taken.add(q.celly);got.push(q)}}
   return got;
 }
-// the one he does on the field (quick-game players who qualify get one from their name, so it never changes)
+// the one he does on the field: only one he's unlocked, so nothing shows (or plays) before then
 function legendOf(ep){
   const b=ep&&(ep.base||ep);if(!b)return null;
-  if(b.celly&&LEGENDS[b.celly])return b.celly;
-  if(CAR&&CAR.mode==='coach'&&G&&G.career)return null;
-  if(!legendReady(b))return null;
-  const ks=Object.keys(LEGENDS);let h=0;for(const ch of String(b.first)+b.last+b.num)h=(h*31+ch.charCodeAt(0))>>>0;return ks[h%ks.length];
+  return b.celly&&LEGENDS[b.celly]?b.celly:null; // only one he's unlocked in a program (none in quick games)
 }
 
 // ---------------------------------------------------------------- roster limits, freshmen and the JV
@@ -3552,7 +3549,7 @@ function showSettings(back){
     <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${S.auto}">${onoff(S.auto)}</button></div>
       <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
     <section class="setrow"><div class="row between"><h3>Catch ring</h3><button class="btn alt small" id="sring" aria-pressed="${!!S.ring}">${onoff(S.ring)}</button></div>
-      <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc, bad timing loses it. Off: his ratings decide on their own.</p></section>
+      <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc. Miss it (early, late, or not at all) and he'll usually lose it. Off: his ratings decide on their own.</p></section>
     <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
     <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
       <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
@@ -3682,7 +3679,7 @@ function showCoachPlayer(id,renaming,note){
     <div class="row between"><span>Now <span class="stars">${starStr(starsOf(p))}</span> <span class="dim">OVR ${ovr(p).toFixed(1)}</span></span><span>Ceiling <span class="stars">${starStr(starsAt(p.pot||ovr(p)))}</span> <span class="dim">OVR ${(p.pot||ovr(p)).toFixed(1)}</span></span></div>
     ${rows}
     ${note?`<p class="gold small" role="status">${esc(note)}</p>`:''}
-    ${p.celly&&LEGENDS[p.celly]?`<p class="small"><span class="gold">★ Legendary celly: ${LEGENDS[p.celly]}.</span> <span class="dim">He does it after every goal he scores.</span></p>`:capAvg(p)>=9-1e-9?`<p class="small dim">Legendary celly: unlocks when he’s maxed out (every skill at its ceiling) at 9.0 OVR or better.</p>`:''}
+    ${p.celly&&LEGENDS[p.celly]?`<p class="small"><span class="gold">★ Legendary celly: ${LEGENDS[p.celly]}.</span> <span class="dim">He does it after every goal he scores.</span></p>`:''}
     <p class="dim small">${atCeil?'Every skill is at its ceiling. He’s done developing, so he doesn’t earn skill points any more.':'Outlined bars are room to grow, dark ones are past his ceiling. Each upgrade adds one point; costs rise with the rating.'} This season: ${ps.g} goals, ${ps.a} assists, ${ps.d} blocks, ${ps.pts} points played.</p>
     <div class="career"><b>Career</b> <span>${careerLine(lifeOf(p))}</span><span class="dim">${lifeOf(p).titles} title${lifeOf(p).titles===1?'':'s'}${lifeOf(p).honors.length?' · '+lifeOf(p).honors.map(esc).join(' · '):''} · Hall of Fame: ${Math.min(legacy(lifeOf(p)),HOF_BAR)} / ${HOF_BAR} legacy points</span></div>
     <div class="row between actions"><div class="row"><button class="btn alt small" data-prev id="pprev">← Prev</button><button class="btn alt small" data-next id="pnext">Next →</button>${CAR.offseason?'':`<button class="btn alt small" id="pjv" ${CAR.jv.some(q=>q.pos===p.pos)?'':`disabled title="No JV ${POS[p.pos].toLowerCase()}s to call up"`}>Send to JV</button>`}</div><button class="btn" id="pback" ${renaming?'':'data-primary'}>Back to roster</button></div>
