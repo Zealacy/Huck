@@ -336,7 +336,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 45.1 · Dec 4';
+const VERSION='Version 45.2 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -3353,7 +3353,7 @@ function capSP(p){if(maxedOut(p))p.sp=0}
 // Legendary cellys. A player rated 9.0 or better with every skill at its ceiling unlocks one, picked at random
 // (from the ones nobody else on the roster has yet, while there are any), and does it after every goal he scores
 // from then on. Each player only ever has the one.
-const LEGENDS={ufo:'UFO abduction',rocket:'Rocket launch',wings:'Angel wings',fish:'Fish out of water',meteor:'Meteor shield'};
+const LEGENDS={ufo:'UFO abduction',rocket:'Rocket launch',wings:'Endzone all day',fish:'Fish out of water',meteor:'Meteor shield'};
 const LEG_LEN={ufo:3.7,rocket:3.4,wings:3.8,fish:3.4,meteor:3.3};
 const legendReady=p=>!!p&&!!p.cap&&ovr(p)>=9-1e-9&&maxedOut(p);
 function pickLegend(taken){const ks=Object.keys(LEGENDS),fresh=ks.filter(k=>!taken.has(k));return pick(fresh.length?fresh:ks)}
