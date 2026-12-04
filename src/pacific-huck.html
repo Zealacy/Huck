@@ -336,7 +336,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 43 · Dec 4';
+const VERSION='Version 43.1 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -494,6 +494,8 @@ const DIFFS={
   easy:{name:'Easy',L:-1,note:'Their players are a step slower, react later and win fewer contests. The mark gets a hand on fewer throws, your throws fly truer, drops are rarer, and their drives come up short more often.'},
   normal:{name:'Normal',L:0,note:'The game as it was built.'},
   hard:{name:'Hard',L:1,note:'Sharper defenders who close faster and win more contests, a mark that gets more hands on throws, a little less room for error on your throws, and drives that finish more often.'},
+  doom:{name:'Doom',L:2,note:'Past Hard. Their defenders play about two rating points better across the board and close on everything, the mark gets a hand on far more throws, your throws are less accurate, drops are more common, the stall count runs faster, and their drives usually score.'},
+  despair:{name:'Edward’s Despair',L:3.5,note:'Borderline impossible. Their players are close to maxed out, the mark is on everything, the stall count is quick, your throws wobble, drops are common, and their drives almost never fail. To win you have to score nearly every point you receive and steal one more.'},
   dynamic:{name:'Dynamic',note:'Starts at Normal and moves after every point: win points and it gets tougher, lose them and it eases off, settling where you win a few more points than you lose. It remembers where you left off, game to game.'},
 };
 const SET={diff:'normal',dyn:0,muted:false,ring:false};
@@ -807,7 +809,8 @@ function clearTimers(){if(G)for(const t of G.timers)clearTimeout(t)}
 function later(fn,ms){const t=setTimeout(fn,ms);G.timers.push(t);return t}
 
 function banner(text,sub,col,dur){if(G.demo)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2}}
-function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/.85)+1):0}
+const stallSec=()=>.85*(1-.05*Math.max(0,diffL()-1)); // a second-ish per count, quicker on Doom and Edward's Despair
+function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
 // Curve: Q and E lean the next throw left or right (three states, resets after every throw). The disc
 // still lands where you aimed; only the path in between bends. The bend is how far the path bows out
@@ -2093,7 +2096,7 @@ function liveLogic(dt){
   if(G.markerSet&&G.settle<=0){
     const before=stallNum();G.stallT+=dt;const n=stallNum();
     if(n!==before&&!G.demo&&n>1)SFX.stall(n);
-    if(G.stallT>=9*.85+.4){stallOut();return}
+    if(G.stallT>=9*stallSec()+.4){stallOut();return}
   }
   stackLogic(dt);
   if(!G.resetCut&&stallNum()>=6){
@@ -2202,7 +2205,7 @@ function simDefense(startX,fromPull,scheme){
   let p=.5+(oOff-mDef)*.075+(1-(startX-20)/70)*.2;
   if(scheme==='zone')p+=(oThr-5.5)*.05-(G.wind.mph-7)*.014;
   p=clamp(p,.12,.9);
-  p=clamp(p+.04*diffL(),.08,.92); // on top of their ratings, which the difficulty already moved
+  p=clamp(p+.04*diffL(),.08,diffL()>=3?.96:.92); // on top of their ratings, which the difficulty already moved
   const scored=Math.random()<p&&!sammyHolds();
   const T=G.opp.team.name;
   const byO=a=>wpick(a,q=>Math.pow(ovr(q),2.2));
@@ -2854,7 +2857,7 @@ function showHow(back){
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
         <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often, early or late loses it more often.</li>
-        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
+        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
         <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
     </div>
@@ -2901,7 +2904,7 @@ function pregame(o){
 function quickDiffPicker(el){
   if(!el)return;
   const d=SET.diff;
-  const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
+  const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',doom:'Much harder than Hard.',despair:'Borderline impossible.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
   el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>
     <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">Time contested catches yourself.</span></div>`;
   el.querySelectorAll('[data-qdiff]').forEach(b=>b.addEventListener('click',()=>{
@@ -3778,6 +3781,6 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts()};
 })();
 </script>
