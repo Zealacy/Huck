@@ -351,7 +351,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 44 · Dec 4';
+const VERSION='Version 45 · Dec 4';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1184,6 +1184,7 @@ function markSteer(d,dt){
 }
 function updateOff(e,dt,ph){
   if(e.idx===G.holder){const k=Math.exp(-10*dt);e.vx*=k;e.vy*=k;return}
+  if(downOnGrass(e,dt))return;
   if(ph==='ready'){const[tx,ty]=slotPos(e);hold(e,tx,ty,dt);return}
   switch(e.state){
     // the disc is coming to him: sprint at it, re-aiming every frame at where he can meet it
@@ -1221,6 +1222,7 @@ function hold(e,tx,ty,dt){
 }
 function updateDef(d,dt,ph){
   const o=G.off[d.idx];
+  if(d.state!=='mark'&&downOnGrass(d,dt))return;
   if(d.swCd>0)d.swCd-=dt;
   if(d.state==='mark')markSteer(d,dt);
   else if(ph==='ready')defSteer(d,o,dt,.7);
@@ -1632,6 +1634,7 @@ function arcOf(type,L){return type==='huck'?2.5+L*.11:Math.max(0,(L-12)*.085)}
 // Where the disc is at time t of its flight. A curved throw (Q/E) really flies the curve: it bows out to the side
 // and still lands where it was aimed, and if nobody gets it, it carries on the way the curve was heading.
 function discAt(f,t){
+  if(f.tip)return{x:f.fx+f.vx*t,y:f.fy+f.vy*t,z:f.z0+f.vz*t-.5*TIP_G*t*t,late:t>f.T*.4}; // knocked loose: just falling
   const s=t/f.T,b=f.bend;
   if(s<=1){const o=b&&b.k?bendAt(b,s):0;return{x:lerp(f.fx,f.tx,s)+(o?b.nx*o:0),y:lerp(f.fy,f.ty,s)+(o?b.ny*o:0),z:(f.type==='huck'?lerp(1.5,1,s):lerp(1.4,1,s))+4*f.apex*s*(1-s),late:false}}
   const ex=t-f.T,sp=Math.min(f.dist/f.T*.55,10),[dx,dy]=dirAt(f,f.T);
@@ -1650,6 +1653,7 @@ const IN=.35,TOE=1.15;
 const onLine=(x,y)=>[clamp(x,IN,FL-IN),clamp(y,IN,FW-IN)];
 const toeSpot=(x,y)=>x>=90-TOE&&x<90?[90.3,y,1]:[x,y]; // the third value marks a toe catch
 function meetPoint(e,f){
+  if(f.tip)return onLine(f.lx,f.ly); // a loose disc: run at where it's coming down
   const reach=1.9+e.p.jmp*.09,v=e.speed*1.12,end=f.T+(f.type==='huck'?.28:.36);
   // attack the back end of the flight, not come all the way back into the stack. If the only catchable part of it
   // is over the line, he waits on the line in case it bends back in (recomputed every frame while it's in the air).
@@ -1810,8 +1814,8 @@ function throwDisc(type,ax,ay,ai){
   if((relIn||straightIn)&&G.markerSet&&d>3){
     const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*(1+.35*diffL());
     if(Math.random()<pb){
-      G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=0;
-      turnover({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h});
+      G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=1.2;
+      defPlay({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h},1.2,false,Math.cos(ang),Math.sin(ang));
       return true;
     }
   }
@@ -1868,29 +1872,24 @@ function updateFlight(dt){
   const[ux,uy]=dirAt(f,f.t); // the way it's actually travelling decides who's in front of whom
   if(z<=0){
     const out=x<0||x>FL||y<0||y>FW;
-    // it came down just out of reach: whoever was closest lays out for it and comes up short, hands a yard away
-    let sub=null;
-    if(!out){
-      let b=null,bd=1e9;
-      for(const e of G.off){if(e.idx===f.thrower||e.act)continue;const d=dist(e.x,e.y,x,y);if(d<bd){bd=d;b=e}}
-      if(b&&bd>1.15+b.p.hnd*.03&&bd<3.4&&Math.abs(x-b.x)>=.35*bd){
-        const gx=x-b.x,gy=y-b.y,go=Math.max(0,bd-2);b.x+=gx/bd*go;b.y+=gy/bd*go;b.vx*=.2;b.vy*=.2;
-        act(b,'layout',{dir:gx>=0?1:-1});sub=`${b.p.last} lays out, just short`;
-      }
-    }
-    turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f,sub});return;
+    // it came down just out of reach: whoever was closest on each side lays out for it anyway and comes up short
+    const b=bids(f,x,y,out);
+    // a tipped disc that nobody caught: the D stands
+    if(f.tip){turnover(Object.assign({},f.to,{x:clamp(x,0,FL),y:clamp(y,0,FW),landed:true,tdx:f.ux,tdy:f.uy}));return}
+    turnover({label:out?'OUT':'TURF',x,y,kind:out?'out':'turf',f,sub:b.off?`${b.off.p.last} lays out, just short`:null});return;
   }
   if(f.t<.07)return;
   ringCheck(f);
   const contacts=[];
   for(const e of G.off){
     if(e.idx===f.thrower||f.touched.has(e))continue;
+    if(f.tip&&(f.t<TIP_REACT||f.t<TIP_EARLY&&f.early.has(e)))continue;
     // teammates don't step in front of a throw meant for someone else
     if(f.rcv>=0&&e.idx!==f.rcv&&f.t<f.T*.85)continue;
     if(z>1.9+e.p.jmp*.09)continue;
     if(e.x<0||e.x>FL||e.y<0||e.y>FW)continue; // out of bounds: he can't make a play on it
     // within his reach he catches it on his feet; past it, late in the flight, he has to lay out (dive)
-    const r0=1.15+e.p.hnd*.03,r=r0+(late?.65:0),dd=dist(e.x,e.y,x,y);
+    const r0=f.tip?.75+e.p.hnd*.03:1.15+e.p.hnd*.03,r=r0+(late?f.tip?.45:.65:0),dd=dist(e.x,e.y,x,y);
     // going for a toe catch, he times it so his feet are in the end zone, unless it's about to hit the ground
     if(e.toe&&e.state==='chase'&&e.x>=88.2&&e.x<89&&z>.6)continue;
     // he won't dive at a disc that's out of bounds: he'd land out
@@ -1903,8 +1902,9 @@ function updateFlight(dt){
   for(const e of G.def){
     if(f.touched.has(e))continue;
     if(e.idx===f.thrower&&f.t<.3)continue;
+    if(f.tip&&(f.t<TIP_REACT||f.t<TIP_EARLY&&f.early.has(e)))continue;
     if(z>1.95+e.p.jmp*.09)continue;
-    const own=e.idx===f.rcv,r0=own?.68+e.p.def*.035:.5+e.p.def*.03,r=r0+(late?.4:0),dd=dist(e.x,e.y,x,y);
+    const own=e.idx===f.rcv,r0=f.tip?.6+e.p.def*.03:own?.68+e.p.def*.035:.5+e.p.def*.03,r=r0+(late?.4:0),dd=dist(e.x,e.y,x,y);
     // the same for a defender: no dive while he can still run it down, or at one that's sailing out of bounds anyway
     if(dd<r&&dd>r0&&onFeet(e,f,r0,1.95+e.p.jmp*.09)!=='')continue;
     if(dd<r)contacts.push({e,dd,dive:dd>r0});
@@ -1912,6 +1912,7 @@ function updateFlight(dt){
   if(!contacts.length)return;
   if(ringHold(f)){f.held=true;f.t-=dt;return} // wait for the press, the disc at his fingertips
   contacts.sort((a,b)=>a.dd-b.dd);
+  if(f.tip){if(!f.dead)tipContact(f,contacts[0],x,y,z);return}
   const offC=contacts.find(c=>c.e.side==='off'),defC=contacts.find(c=>c.e.side==='def');
   const thrP=G.off[f.thrower].p;
   if(offC&&defC&&f.type==='huck'){
@@ -1929,15 +1930,18 @@ function updateFlight(dt){
     // he got to it first, so he's in front of the throw: usually a D
     const own=c.e.idx===f.rcv,RE=f.ring?ringResult(f):null;
     const pD=(RE?RE.d>1?1.1:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6));
-    if(Math.random()<pD){turnover({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f});if(c.dive)maybeInjury(c.e,.05)}
-    else{faceTo(c.e,G.off[f.thrower].x);act(c.e,'block')}
+    if(Math.random()<pD){defPlay({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f},z,c.dive);if(c.dive)maybeInjury(c.e,.05)}
+    else{faceTo(c.e,G.off[f.thrower].x);if(c.dive)act(c.e,'layout',{dir:diveDir(c.e,x)});else act(c.e,'block')} // he gets there but can't get a hand on it
   }else{
     const huck=f.type==='huck';
     let{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
     const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d,.02,.97);
     if(by&&Math.random()<pD){
       const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
-      faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');turnover({label:huck?'SKYED!':byDive?'LAYOUT D':'D!',x,y,by,kind:'d',f});if(byDive)maybeInjury(by,.05);return}
+      faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');
+      if(huck)turnover({label:'SKYED!',x,y,by,kind:'d',f}); // up over him and caught
+      else defPlay({label:byDive?'LAYOUT D':'D!',x,y,by,kind:'d',f},z,byDive);
+      if(byDive)maybeInjury(by,.05);return}
     // a toe catch: feet just inside the end zone, reaching back over the goal line (or one last step to get there)
     const stepIn=!c.dive&&c.e.x>=89&&c.e.x<90&&c.e.vx>=-.5&&x>=88.4&&x<90.6;
     const toe=!c.dive&&(stepIn||(c.e.x>=90&&c.e.x<=91.3&&x<90));
@@ -1946,10 +1950,77 @@ function updateFlight(dt){
     // catch make them likelier
     const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL())*(RE?RE.drop:1);
     const pc=1-clamp(miss*.5,.006,.33);
-    if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':huck&&f.ring&&f.ring.grade==='perfect'?'SKYED!':null);if(c.dive)maybeInjury(c.e,.05)}
+    if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':huck&&f.ring&&f.ring.grade==='perfect'?'SKYED!':null);if(c.dive)maybeInjury(c.e,.05);
+      if(by&&!huck&&!by.act){const d=dist(by.x,by.y,x,y);if(d>.5+by.p.def*.03&&d<4&&Math.random()<(pD>.1?.55:d<3?.3:0))layoutAt(by,x,y,d)}} // a bid that comes up empty
     else turnover({label:'DROP',x,y,kind:'drop',recv:c.e,f});
   }
 }
+// Ds and loose discs. A D is sometimes caught outright (an interception), but usually he knocks it loose, and a
+// loose disc is live until it hits the ground: a defender who catches it has the interception, and an offensive
+// player who catches it saves the possession (in the end zone, it's a goal). Nobody catches it and the D stands.
+const TIP_G=9,TIP_EARLY=.35,TIP_REACT=.18; // how fast it falls; how long the man who tipped it (and the receiver), and everyone else, need to react
+function defPlay(o,z,dive,ux,uy){
+  const by=o.by,f=o.f,hand=o.kind==='block';
+  // the receiver it was meant for lays out for it too, a beat late
+  const r=f&&f.rcv>=0?G.off[f.rcv]:null;
+  if(r&&!r.act){const d=dist(r.x,r.y,o.x,o.y);if(d>.7&&d<3.6&&Math.abs(o.x-r.x)>=.3*d&&Math.random()<.65)layoutAt(r,o.x,o.y,d)}
+  const pInt=hand?.08:dive?.12:clamp(.14+by.p.def*.02,.14,.34);
+  if(Math.random()<pInt){turnover(Object.assign(o,{caught:true,dive,sub:`${pname(by.p)} picks it off`}));return}
+  if(ux==null)[ux,uy]=f?dirAt(f,f.t):[1,0];
+  faceTo(by,f?G.off[f.thrower].x:o.thrower.x);
+  if(dive)act(by,'layout',{dir:diveDir(by,o.x)});else act(by,'block');
+  tipDisc(by,o.x,o.y,z,ux,uy,o,{hand});
+}
+// knock it loose: off to one side, usually popped up a little (out of a thrower's hand, back the way it came from)
+function tipDisc(by,x,y,z,ux,uy,o,opt){
+  const hand=opt&&opt.hand,again=opt&&opt.again,down=opt&&opt.down;
+  const a=(Math.random()<.5?1:-1)*rand(hand?.2:.4,hand?1.3:2.4),sp=down?rand(.4,1.4):again?rand(1,2.5):hand?rand(1.5,4):rand(2,6.5);
+  const dx=ux*Math.cos(a)-uy*Math.sin(a),dy=ux*Math.sin(a)+uy*Math.cos(a),vz=down?rand(-1.5,-.5):again?rand(.5,1.6):rand(hand?1.2:.3,hand?2.6:2.4),z0=Math.max(.6,z);
+  const T=(vz+Math.sqrt(vz*vz+2*TIP_G*z0))/TIP_G,thrower=o.f?o.f.thrower:o.thrower.idx;
+  const early=new Set([by]);
+  const f={tip:true,type:'tip',fx:x,fy:y,z0,vx:dx*sp,vy:dy*sp,vz,t:0,T,dist:sp*T,ux:dx,uy:dy,apex:0,bend:null,thrower,rcv:-1,
+    touched:again?again.touched:new Set(),early,by,to:o,lx:x+dx*sp*T,ly:y+dy*sp*T};
+  f.dead=!!down; // knocked to the ground: nobody gets another hand on it
+  if(Math.random()<.85)f.touched.add(by); // usually it's gone past him; now and then he can get back to it himself
+  if(!again&&o.f&&o.f.rcv>=0){const r=G.off[o.f.rcv];if(Math.random()<.5)f.touched.add(r);else early.add(r)} // the receiver he beat: a step behind
+  G.flight=f;G.phase='flight';G.holder=-1;G.disc.x=x;G.disc.y=y;G.disc.z=z0;G.loose=null;
+  fx('hit',x,y,z0);beep(again?320:190,.08,'square',.04,again?180:-60);
+  if(!again)fx('grade',by.x,by.y,0,{e:by,txt:'TIPPED',col:PAL.chalk});
+  // the two closest on each side go for it
+  resetChases();
+  const L=onLine(f.lx,f.ly),near=(arr,skip)=>arr.filter(e=>!skip(e)).map(e=>({e,d:dist(e.x,e.y,L[0],L[1])})).filter(q=>q.d<10).sort((a,b)=>a.d-b.d).slice(0,2).map(q=>q.e);
+  for(const e of near(G.off,e=>e.idx===thrower||f.touched.has(e))){e.state='chase';e.tx=L[0];e.ty=L[1];e.toe=false}
+  for(const d of near(G.def,d=>f.touched.has(d))){d.state='chase';d.help=true;d.tx=L[0];d.ty=L[1];d.chaseDelay=d===by?.3:.12}
+}
+// someone gets a hand on a loose disc: he catches it, or it pops off his hands and is still live
+function tipContact(f,c,x,y,z){
+  const e=c.e,off=e.side==='off';f.touched.add(e);
+  const pc=clamp((off?.24+e.p.hnd*.02:.2+e.p.def*.02)-(c.dive?.1:0),.1,.5);
+  if(Math.random()<pc){
+    if(c.dive)maybeInjury(e,.05);
+    if(off){doCatch(e,f,c.dive?'LAYOUT!':'SAVED!');return}
+    const o=f.to;
+    turnover(Object.assign({},o,{label:c.dive?'LAYOUT D':o.label,by:e,x,y,caught:true,dive:c.dive,sub:e===o.by?`${pname(e.p)} tips it to himself`:`${pname(e.p)} catches the tip`}));return;
+  }
+  faceTo(e,x);if(c.dive)act(e,'layout',{dir:diveDir(e,x)});else act(e,'drop');
+  const down=f.touched.size>=3||Math.random()<.7;tipDisc(e,x,y,z,f.ux,f.uy,f.to,{again:f,down}); // usually knocked down for good; sometimes popped up again
+}
+// It came down out of reach: the closest man on each side lays out for it anyway (defenders only if they were
+// going for it). Each comes up short, hands a yard away.
+function bids(f,x,y,out){
+  const res={};if(out)return res;
+  for(const side of['off','def']){
+    let b=null,bd=1e9;
+    for(const e of G[side]){if(e.act||e.idx===G.holder&&side==='off'||side==='off'&&e.idx===f.thrower)continue;const d=dist(e.x,e.y,x,y);if(d<bd){bd=d;b=e}}
+    if(!b)continue;
+    const off=side==='off',r0=off?1.15+b.p.hnd*.03:.5+b.p.def*.03,go=off||f.tip||b.state==='chase';
+    if(go&&bd>r0&&bd<(off?4.2:3.8)&&Math.abs(x-b.x)>=.35*bd&&Math.random()<(off?bd<3.4?1:.6:.55)){layoutAt(b,x,y,bd);res[side]=b}
+  }
+  return res;
+}
+function layoutAt(e,x,y,bd){const gx=x-e.x,gy=y-e.y,go=Math.max(0,bd-2);e.x+=gx/bd*go;e.y+=gy/bd*go;e.vx*=.2;e.vy*=.2;act(e,'layout',{dir:gx>=0?1:-1})}
+// laid out on the grass: he slides to a stop and stays down until he's back up
+function downOnGrass(e,dt){if(!(e.act&&e.act.k==='layout'&&e.act.t<LAY_UP))return false;const k=Math.exp(-7*dt);e.vx*=k;e.vy*=k;return true}
 // The catch ring (a setting, off by default). When one of your throws is coming down contested (his defender
 // is in the race for it, or someone is standing on the spot), play slows and a ring closes in on the receiver.
 // It closes at the moment he'll get his hands to it. Press (Space, a click, a tap on the field) as it closes:
@@ -2484,7 +2555,12 @@ function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
-  const f=o.f,ux=f?f.ux:1,uy=f?f.uy:0,fromX=f?G.off[f.thrower].x:o.x,turn=(a,s)=>[ux*Math.cos(a)-uy*Math.sin(a),ux*Math.sin(a)+uy*Math.cos(a)].map(v=>v*s);
+  const f=o.f,ux=f?f.ux:1,uy=f?f.uy:0,fromX=f?G.off[f.thrower].x:o.thrower?o.thrower.x:o.x,turn=(a,s)=>[ux*Math.cos(a)-uy*Math.sin(a),ux*Math.sin(a)+uy*Math.cos(a)].map(v=>v*s);
+  // he caught it: an interception, or a tip he grabbed. It ends up at his feet
+  if(o.caught&&o.by){const b=o.by;faceTo(b,fromX);if(!(b.act&&b.act.k==='layout'))act(b,o.dive?'layout':'catch',o.dive?{dir:diveDir(b,o.x)}:undefined);
+    fx('pop',o.x,o.y,Math.max(.6,z0));G.disc.x=b.x+b.face*.5;G.disc.y=b.y;G.disc.z=0;G.loose=null;return}
+  // a tipped disc nobody caught: it hits the grass and skids
+  if(o.landed){fx('dust',o.x,o.y,0);looseDisc(o.x,o.y,0,o.tdx||1,o.tdy||0,rand(2,4),.5);return}
   if(o.kind==='d'&&o.by){
     // knocked away: off to one side and back a little
     if(o.label==='LAYOUT D')act(o.by,'layout',{dir:diveDir(o.by,o.x)});
@@ -3019,6 +3095,7 @@ function showHow(back){
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
+        <li>A D doesn't always end it. Sometimes the defender catches it clean, but usually he knocks it loose, and a loose disc is live until it hits the ground: catch it and you keep it (in the end zone, that's a goal), but if one of them catches it, it's an interception. Players bid on loose and contested discs with layouts even when they won't get there.</li>
         <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. It shows on his player screen.</li>
         <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often, early or late loses it more often.</li>
         <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
@@ -3972,7 +4049,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly)};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive)};
 })();
 </script>
 </body>
