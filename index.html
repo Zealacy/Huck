@@ -351,7 +351,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 45.2 · Dec 4';
+const VERSION='Version 46 · Dec 5';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -735,19 +735,44 @@ function mkEnt(b,side,idx,meId){
   return{p,side,idx,x:0,y:0,vx:0,vy:0,tx:0,ty:0,state:'stack',timer:0,hist:[],bite:0,chaseDelay:0,anim:Math.random()*4,face:1,
     speed:6+p.spd*.38,slot:0,lane:p.pos==='H'?'H':'C',isMe:!!meId&&p.id===meId};
 }
+// ---------------------------------------------------------------- where and when: the field's view, the time of
+// day and the weather. Every school's field always has the same view; the time and weather change game to game.
+const VIEWS={lks:'sound',bal:'sound',bai:'sound',gar:'city',nws:'city',lin:'city',roo:'volcano',gra:'volcano',cle:'volcano',cgs:'volcano',seh:'volcano',
+  pal:'hills',gun:'hills',men:'hills',bhs:'bay',bod:'bay',lws:'bay'};
+const TOD_NAME={morning:'MORNING',day:'MIDDAY',golden:'GOLDEN HOUR',night:'NIGHT'};
+const WX_NAME={clear:'CLEAR',overcast:'OVERCAST',drizzle:'DRIZZLE',downpour:'DOWNPOUR',fog:'FOG',snow:'SNOW'};
+const WET=new Set(['drizzle','downpour','snow']); // what counts as a wet game (the other team leans a little more on zone)
+function wpick(o){let r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);for(const k in o){r-=o[k];if(r<=0)return k}return Object.keys(o)[0]}
+function pickLook(venue){
+  const env=VIEWS[venue.id]||(venue.st==='CA'?'hills':'volcano'),ca=venue.st==='CA';
+  const tod=wpick({morning:.2,day:.25,golden:.3,night:.25});
+  const wx=ca?wpick({clear:.55,overcast:.13,fog:env==='bay'?.3:.15,drizzle:.08}):wpick({clear:.2,overcast:.28,drizzle:.22,downpour:.08,fog:.12,snow:.1});
+  return{env,tod,wx};
+}
+// how the day reads, for the HUD and the pre-game screen
+function lookLine(L){
+  const t={morning:'Morning',day:'Midday',golden:'Sun going down',night:'Under the lights'}[L.tod];
+  const w={clear:L.tod==='night'?'clear sky':'clear',overcast:'overcast',drizzle:'light drizzle',downpour:'pouring, with lightning around',fog:'foggy',snow:'snowing'}[L.wx];
+  return`${t}, ${w}`;
+}
+function mixHex(a,b,t){const x=hexRgb(a),y=hexRgb(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')}
 function newMatch(o){
   const me=o.me,opp=o.opp;
   const venue=o.home===false?opp.team:me.team;
   const pnw=venue.st!=='CA';
   const mph=Math.round(rand(2,pnw?17:13));
+  const look=pickLook(venue);
   const wa=rand(0,Math.PI*2);
-  G={demo:!!o.demo,career:!!o.career,me,opp,venue,home:o.home!==false,pnw,rain:pnw&&Math.random()<.5,
+  G={demo:!!o.demo,career:!!o.career,me,opp,venue,home:o.home!==false,pnw,look,rain:WET.has(look.wx),
     wind:{mph,x:Math.cos(wa)*mph/10,y:Math.sin(wa)*mph/10*.7,ang:wa},
     score:[0,0],target:o.target||7,halfDone:false,firstReceiver:Math.random()<.5?0:1,nextReceiver:0,
     phase:'idle',t:0,camX:10,off:[],def:[],holder:-1,disc:{x:30,y:20,z:1.1},flight:null,anchor:{x:30,y:20},
     stats:{},banner:null,settle:0,stallT:0,fake:0,fakeCd:0,os:1,markAng:0,markerSet:false,resetCut:false,
     readyT:0,deadT:0,after:null,paused:false,timers:[],demoTimer:1,onEnd:o.onEnd,meId:o.meId||null,label:o.label||'',
-    rainDrops:Array.from({length:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)})),
+    rainDrops:Array.from({length:look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(look.wx==='downpour'?1.35:1)})),
+    flakes:Array.from({length:130},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(28,60),ph:Math.random()*6,r:Math.random()<.3?2:1})),
+    stars:Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*(FT-60),ph:Math.random()*6,b:Math.random()})),
+    dust:Array.from({length:240},()=>({x:rand(-8,FL+8),y:rand(-1,FW+1),w:Math.random()<.5?2:1})),flash:0,boltT:rand(4,9),
     crowd:Array.from({length:60},(_,i)=>({x:34.6+i*.72+Math.random()*.3,row:i%3,c:Math.random(),ph:Math.random()*6}))};
   G.nextReceiver=G.firstReceiver;
   G.meCol={j:me.team.c1,s:me.team.c2};
@@ -2225,7 +2250,7 @@ function update(dt){
   G.t+=dt;
   updateFx(dt);
   if(G.banner){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null}
-  if(G.rain)for(const r of G.rainDrops){r.y+=r.s*dt;r.x-=r.s*.25*dt;if(r.y>H){r.y=-10;r.x=Math.random()*(W+120)}}
+  updateWeather(dt);
   const ph=G.phase;
   if(G.fake>0)G.fake-=dt;if(G.fakeCd>0)G.fakeCd-=dt;
   if(ph==='ready'){G.readyT-=dt;if(G.readyT<=0)G.phase='live'}
@@ -2427,57 +2452,147 @@ function text(s,x,y,size,col,align,shadow){
 }
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 
+function updateWeather(dt){
+  const wx=G.look.wx;
+  if(wx==='drizzle'||wx==='downpour')for(const r of G.rainDrops){r.y+=r.s*dt;r.x-=r.s*(wx==='downpour'?.35:.25)*dt;if(r.y>H){r.y=-10;r.x=Math.random()*(W+120)}}
+  if(wx==='snow')for(const f of G.flakes){f.y+=f.s*dt;f.x+=Math.sin(G.t*1.3+f.ph)*12*dt-G.wind.x*6*dt;if(f.y>H){f.y=-4;f.x=Math.random()*W}if(f.x<-4)f.x=W+2;if(f.x>W+4)f.x=-2}
+  // lightning in a downpour: a flash, then the thunder
+  if(wx==='downpour'){G.boltT-=dt;if(G.boltT<=0){G.boltT=rand(7,15);G.flash=.32;G.boltX=rand(60,W-60);if(!G.demo)beep(55,1.4,'sawtooth',.05,-25,.45)}}
+  if(G.flash>0)G.flash-=dt;
+}
+// The background: sky, sun or moon, the view, the trees, the fence and stands. Everything past the fence is tinted
+// for the time of day and the weather (S), so one drawing serves every hour.
+const SKY={morning:['#4b5d8c','#6b7aa6','#9a93b8','#c9a3b9','#eab5a8','#f6caa0','#fbdcae'],
+  day:['#3d7cc9','#4b8ad2','#5b98da','#6da6e0','#80b4e6','#95c2ea','#acd0ee'],
+  golden:['#3b2d59','#5a3769','#87416c','#b9566a','#e27a5f','#f4a061','#fbc574'],
+  night:['#0b1026','#0f1631','#14203d','#1a2a4a','#213456','#283e60','#2f4868']};
+const GREY=['#596d80','#647a8d','#70879a','#7d94a6','#8aa1b2','#97aebd','#a5bac7'];
+const CLOUDY={overcast:.8,drizzle:.85,downpour:.92,fog:.75,snow:.8};
+const TINT={morning:['#e0a6b4',.12],day:null,golden:['#f19a5a',.14],night:['#0b1430',.62]};
 function drawSky(){
-  const ca=!G.pnw;
-  const bands=ca?['#3b2d59','#5a3769','#87416c','#b9566a','#e27a5f','#f4a061','#fbc574']:['#596d80','#647a8d','#70879a','#7d94a6','#8aa1b2','#97aebd','#a5bac7'];
-  const hz=FT-34,bh=Math.ceil(hz/bands.length);
-  bands.forEach((c,i)=>rect(0,i*bh,W,bh+1,c));
-  const par=G.camX;
-  if(ca){ // low sun over the hills
-    const cx=640-par*1.2,cy=hz-14;
-    for(let r=0;r<34;r+=2){const w=Math.round(Math.sqrt(34*34-r*r));rect(cx-w,cy-r,w*2,2,'#ffd98a');}
-    // hills
-    for(let x=0;x<W;x+=4){const wx=x+par*3;const h=22+Math.sin(wx*.012)*10+Math.sin(wx*.031)*5;rect(x,hz-h+8,4,h,'#8f6a4a')}
-    for(let x=0;x<W;x+=4){const wx=x+par*5;const h=12+Math.sin(wx*.02+1)*6;rect(x,hz-h+10,4,h,'#6e5a3c')}
-  }else{ // volcano + firs
-    const vx=520-par*1.5,vy=hz-6;
-    for(let r=0;r<78;r+=2){const w=Math.round(r*2.1+6);rect(vx-w/2,vy-78+r,w,2,r<16?'#eef2f4':'#8696a6')}
-    for(let x=0;x<W;x+=4){const wx=x+par*3;const h=14+Math.sin(wx*.017)*6+Math.sin(wx*.05)*3;rect(x,hz-h+8,4,h,'#4d6070')}
+  const L=G.look,night=L.tod==='night',cloud=CLOUDY[L.wx]||0;
+  const hz=FT-34,par=G.camX;
+  // the tint for anything in the view: the hour first, then a grey cast when the sky is socked in
+  const tint=TINT[L.tod],S=c=>{let o=tint?mixHex(c,tint[0],tint[1]):c;if(cloud)o=mixHex(o,night?'#1b2433':'#7f8c96',cloud*(night?.25:.2));if(L.wx==='downpour')o=mixHex(o,'#2a333d',.15);return o};
+  // sky
+  const sky=SKY[L.tod].map((c,i)=>cloud?mixHex(c,night?mixHex(GREY[i],'#121925',.75):L.wx==='downpour'?mixHex(GREY[i],'#3b4652',.4):L.wx==='fog'||L.wx==='snow'?mixHex(GREY[i],'#cfd6db',.45):GREY[i],cloud):c);
+  const bh=Math.ceil(hz/sky.length);sky.forEach((c,i)=>rect(0,i*bh,W,bh+1,c));
+  // stars and moon, or the sun
+  if(night&&!cloud){
+    for(const t of G.stars){if(t.y>hz-30)continue;const a=.45+.55*Math.abs(Math.sin(G.t*.8+t.ph));ctx.globalAlpha=a*(t.b<.2?1:.7);rect(Math.round(t.x-par*.15)%W,t.y,t.b<.2?2:1,t.b<.2?2:1,'#f4f1e3')}ctx.globalAlpha=1;
+    const mx=760-par*.4,my=CROP+34;for(let r=0;r<13;r++){const w=Math.round(Math.sqrt(169-r*r));rect(mx-w,my-r,w*2,1,'#f3ecd2');rect(mx-w,my+r,w*2,1,'#f3ecd2')}
+    rect(mx+3,my-6,3,3,'#d9d1b4');rect(mx-6,my+2,4,3,'#d9d1b4');rect(mx+1,my+6,2,2,'#d9d1b4');
+  }else if(!night&&(!cloud||L.wx==='fog')){
+    const pos={morning:[200,hz-30,22,'#fff1c9'],day:[560,CROP+40,16,'#fffbe6'],golden:[640,hz-14,34,'#ffd98a']}[L.tod];
+    const cx=pos[0]-par*1.2,cy=pos[1],R=pos[2];ctx.globalAlpha=L.wx==='fog'?.35:1;
+    for(let r=0;r<R;r+=2){const w=Math.round(Math.sqrt(R*R-r*r));rect(cx-w,cy-r,w*2,2,pos[3]);if(L.tod!=='golden')rect(cx-w,cy+r,w*2,2,pos[3])}
+    ctx.globalAlpha=1;
   }
-  // tree line, parallax with the field
-  const tp=PPY*.6;
+  // clouds: a few soft banks on a clear-ish day, a low ceiling on a grey one
+  if(cloud&&L.wx!=='fog'){for(let i=0;i<7;i++){const cx=((i*173-par*.8-G.t*3)%(W+260)+W+260)%(W+260)-130,cy=CROP+10+(i*37)%60;ctx.globalAlpha=.35;rect(cx,cy,150,10,night?'#1e2836':L.wx==='downpour'?'#46515c':'#b9c3ca');rect(cx+20,cy-6,90,6,night?'#232e3d':L.wx==='downpour'?'#4f5a66':'#c6ced4');ctx.globalAlpha=1}}
+  else if(!night&&L.tod!=='golden'){for(let i=0;i<3;i++){const cx=((i*331-par*.8-G.t*4)%(W+200)+W+200)%(W+200)-100,cy=CROP+20+i*22;rect(cx,cy,60,6,'#f4f6f8');rect(cx+10,cy-4,34,4,'#f4f6f8');rect(cx+6,cy+6,48,2,'#dfe6ec')}}
+  // lightning: a jagged bolt in the far sky
+  if(G.flash>.18){let x=G.boltX-par*.3,y=CROP;ctx.fillStyle='#f4f6ff';while(y<hz-20){const nx=x+rand(-10,10),ny=y+rand(8,16);ctx.fillRect(Math.min(x,nx),y,Math.abs(nx-x)+2,ny-y);x=nx;y=ny}}
+  // the view
+  VIEW_DRAW[L.env](hz,par,S,L);
+  // tree line, parallax with the field (dusted white in the snow)
+  const tp=PPY*.6,snow=L.wx==='snow';
   for(let i=-2;i<46;i++){
     const wx=i*3.3,X=Math.round((wx-G.camX*.6)*tp);
     if(X<-40||X>W+40)continue;
-    const hh=26+((i*37)%13);
-    if(ca&&i%3===0){ // palm
-      rect(X,hz-hh-6,3,hh+10,'#5b4530');
-      rect(X-9,hz-hh-8,21,3,'#2f5b33');rect(X-6,hz-hh-11,15,3,'#3a6d3c');rect(X-12,hz-hh-5,6,3,'#2f5b33');rect(X+9,hz-hh-5,6,3,'#2f5b33');
-    }else if(ca){
-      rect(X-10,hz-14,22,12,'#3f5f37');rect(X-6,hz-20,14,8,'#4a6d40');
+    const hh=26+((i*37)%13),kind=TREES[L.env](i);if(!kind)continue;
+    if(kind==='palm'){
+      rect(X,hz-hh-6,3,hh+10,S('#5b4530'));
+      rect(X-9,hz-hh-8,21,3,S('#2f5b33'));rect(X-6,hz-hh-11,15,3,S('#3a6d3c'));rect(X-12,hz-hh-5,6,3,S('#2f5b33'));rect(X+9,hz-hh-5,6,3,S('#2f5b33'));
+    }else if(kind==='oak'){
+      rect(X-10,hz-14,22,12,S('#3f5f37'));rect(X-6,hz-20,14,8,S('#4a6d40'));
+    }else if(kind==='cypress'){
+      rect(X-8,hz-22,18,10,S('#2d4a35'));rect(X-12,hz-14,26,10,S('#335540'));rect(X,hz-4,3,6,S('#3b2b1e'));
+    }else if(kind==='round'){
+      rect(X-9,hz-24,20,16,S('#3e6a3a'));rect(X-6,hz-28,14,4,S('#4a7a44'));rect(X,hz-8,3,10,S('#4a3626'));
+      if(snow)rect(X-6,hz-28,14,2,'#eef2f5');
     }else{
-      const lv=6;for(let k=0;k<lv;k++){const w=(lv-k)*4+2;rect(X-w/2,hz+4-(k+1)*(hh/lv),w,hh/lv+1,k%2?'#20412f':'#264c37')}
-      rect(X-1,hz,3,6,'#3b2b1e');
+      const lv=6;for(let k=0;k<lv;k++){const w=(lv-k)*4+2;rect(X-w/2,hz+4-(k+1)*(hh/lv),w,hh/lv+1,S(k%2?'#20412f':'#264c37'));if(snow&&k%2===0)rect(X-w/2+1,hz+4-(k+1)*(hh/lv),w-2,2,'#e9eef2')}
+      rect(X-1,hz,3,6,S('#3b2b1e'));
     }
   }
   // ground strip and fence
-  rect(0,hz+4,W,FT-hz,'#2c5e34');
+  rect(0,hz+4,W,FT-hz,snow?S('#9fb3a6'):S('#2c5e34'));
   const fy=FT-24;
-  rect(0,fy,W,2,'#8e9aa3');rect(0,fy+12,W,2,'#8e9aa3');
-  for(let wx=Math.floor(G.camX/2)*2-2;wx<G.camX+VIEW+4;wx+=2){const X=sx(wx);rect(X,fy,1,14,'#6f7b84')}
-  // bleachers + crowd in home colors
+  // lights for a night game: poles behind the fence, the heads glowing
+  if(night)for(const lx of[-6,32,70,108]){const X=sx(lx);if(X<-60||X>W+60)continue;
+    rect(X-1,fy-62,3,76,'#4a525b');rect(X-11,fy-72,24,9,'#5c656e'); // (low enough to show under a phone's trimmed sky)
+    const g=ctx.createRadialGradient(X+1,fy-68,2,X+1,fy-68,60);g.addColorStop(0,'rgba(255,246,208,.55)');g.addColorStop(1,'rgba(255,246,208,0)');ctx.fillStyle=g;ctx.fillRect(X-60,fy-128,122,120);
+    for(let k=0;k<4;k++)rect(X-9+k*6,fy-70,4,5,'#fff6d0')}
+  rect(0,fy,W,2,S('#8e9aa3'));rect(0,fy+12,W,2,S('#8e9aa3'));
+  for(let wx=Math.floor(G.camX/2)*2-2;wx<G.camX+VIEW+4;wx+=2){const X=sx(wx);rect(X,fy,1,14,S('#6f7b84'))}
+  // bleachers + crowd in home colors (lit at night, so no tint on the fans)
   const b0=sx(34),b1=sx(78);
   if(b1>0&&b0<W){
-    rect(b0,fy-14,b1-b0,26,'#9aa3ab');
-    for(let k=0;k<3;k++)rect(b0,fy-14+k*8,b1-b0,2,'#c3cbd1');
+    rect(b0,fy-14,b1-b0,26,S('#9aa3ab'));
+    for(let k=0;k<3;k++)rect(b0,fy-14+k*8,b1-b0,2,S('#c3cbd1'));
     for(const c of G.crowd){
       const X=sx(c.x),Y=fy-12+c.row*8-(Math.sin(G.t*4+c.ph)>.85?2:0);
       if(X<-6||X>W+6)continue;
       const col=c.c<.55?G.venue.c1:c.c<.75?G.venue.c2:['#e7d8c4','#6f8aa6','#c15a4b'][Math.floor(c.c*30)%3];
-      rect(X,Y,4,4,col);rect(X+1,Y-3,2,3,SKIN[Math.floor(c.c*50)%5]);
+      rect(X,Y,4,4,night?col:S(col));rect(X+1,Y-3,2,3,SKIN[Math.floor(c.c*50)%5]);
     }
   }
+  // fog: the view fades out behind it
+  if(L.wx==='fog'){const g=ctx.createLinearGradient(0,CROP,0,FT);g.addColorStop(0,night?'rgba(60,70,84,.25)':'rgba(214,220,224,.2)');g.addColorStop(.75,night?'rgba(60,70,84,.75)':'rgba(214,220,224,.78)');g.addColorStop(1,night?'rgba(60,70,84,.5)':'rgba(214,220,224,.45)');ctx.fillStyle=g;ctx.fillRect(0,0,W,FT)}
 }
+// which trees line each view (i: the tree's place in the row)
+const TREES={hills:i=>i%3===0?'palm':'oak',volcano:()=>'fir',sound:i=>i%3===0?'fir':i%7===2?'round':null,bay:i=>i%4===0?'palm':i%4===2?'cypress':null,city:i=>i%2?'round':'fir'}; // (null: a gap, so the water shows)
+// the far view for each kind of field
+const VIEW_DRAW={
+  // golden hills, low sun country
+  hills(hz,par,S){
+    for(let x=0;x<W;x+=4){const wx=x+par*3;const h=22+Math.sin(wx*.012)*10+Math.sin(wx*.031)*5;rect(x,hz-h+8,4,h,S('#8f6a4a'))}
+    for(let x=0;x<W;x+=4){const wx=x+par*5;const h=12+Math.sin(wx*.02+1)*6;rect(x,hz-h+10,4,h,S('#6e5a3c'))}
+  },
+  // a snowy volcano over the ridges
+  volcano(hz,par,S){
+    const vx=520-par*1.5,vy=hz-6;
+    for(let r=0;r<78;r+=2){const w=Math.round(r*2.1+6);rect(vx-w/2,vy-78+r,w,2,S(r<16?'#eef2f4':'#8696a6'))}
+    for(let x=0;x<W;x+=4){const wx=x+par*3;const h=14+Math.sin(wx*.017)*6+Math.sin(wx*.05)*3;rect(x,hz-h+8,4,h,S('#4d6070'))}
+  },
+  // across the water: a jagged snowy range, an island, a ferry crossing
+  sound(hz,par,S,L){
+    for(let x=0;x<W;x+=3){const wx=x+par*1.2;const h=30+Math.abs(Math.sin(wx*.021))*16+Math.sin(wx*.057)*7+Math.abs(Math.sin(wx*.09))*5;rect(x,hz-h-8,3,h,S('#7d8ea0'));if(h>44)rect(x,hz-h-8,3,Math.min(8,h-44),S('#eef2f4'))}
+    rect(0,hz-20,W,26,S('#3f6f8c'));
+    for(let x=0;x<W;x+=4){const wx=x+par*2;const h=Math.max(0,8+Math.sin(wx*.013)*9);if(h>2)rect(x,hz-18-h+6,4,h,S('#3d5a48'))}
+    for(let i=0;i<30;i++){const x=((i*97-par*2+G.t*(i%2?6:-4))%W+W)%W,y=hz-14+(i*7)%18;rect(x,y,i%3?4:6,1,L.tod==='night'?'rgba(255,240,190,.35)':S('#8fb7cc'))}
+    const fx0=((G.t*9-par*2)%(W+160)+W+160)%(W+160)-80,fyy=hz-8;
+    rect(fx0,fyy,34,4,S('#f2f2ee'));rect(fx0+4,fyy-4,24,4,S('#f2f2ee'));rect(fx0+8,fyy-7,12,3,S('#dfe3e3'));rect(fx0,fyy+3,34,1,S('#2f7a52'));rect(fx0+14,fyy-11,2,4,S('#3a3a3a'));
+    if(L.tod==='night')for(let k=0;k<5;k++)rect(fx0+6+k*5,fyy-2,2,1,'#ffe9a8');
+  },
+  // the bay: hills and a city on the far shore, a long suspension bridge, sailboats
+  bay(hz,par,S,L){
+    for(let x=0;x<W;x+=4){const wx=x+par*1.4;const h=18+Math.sin(wx*.009)*8+Math.sin(wx*.027)*4;rect(x,hz-h-8,4,h,S('#7c8a6a'))}
+    const night=L.tod==='night';
+    for(let i=0;i<14;i++){const bx=Math.round(150+i*11-par*1.4),bhh=6+((i*29)%17);rect(bx,hz-10-bhh,9,bhh,S('#8c96a3'));if(night&&i%2===0)rect(bx+3,hz-8-bhh,2,2,'#ffe9a8')}
+    rect(0,hz-12,W,18,S('#47728f'));for(let i=0;i<24;i++){const x=((i*131-par*2+G.t*(i%2?5:-3))%W+W)%W,y=hz-10+(i*5)%14;rect(x,y,i%3?4:6,1,L.tod==='night'?'rgba(255,240,190,.3)':S('#8fb4c8'))}
+    // the bridge: two towers, the main cable sagging between them, the deck
+    const b0=560-par*1.6,span=230,dy=hz-14,col=S('#9a5b46');
+    for(const tx of[b0,b0+span]){rect(tx-2,dy-46,5,52,col);rect(tx-4,dy-30,9,2,col);rect(tx-4,dy-44,9,2,col)}
+    ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(b0-120,dy+2);ctx.quadraticCurveTo(b0-50,dy-30,b0,dy-44);ctx.quadraticCurveTo(b0+span/2,dy+40,b0+span,dy-44);ctx.quadraticCurveTo(b0+span+50,dy-30,b0+span+120,dy+2);ctx.stroke();
+    for(let k=-110;k<span+110;k+=10){const x=b0+k;let cy;if(k<0)cy=dy-44*Math.max(0,1+k/120)**1.6;else if(k>span)cy=dy-44*Math.max(0,1-(k-span)/120)**1.6;else{const u=k/span;cy=dy-44+4*44*u*(1-u)*.85}rect(x,cy,1,dy-cy,col)}
+    rect(b0-140,dy,span+280,3,S('#6d4336'));
+    if(night)for(let k=-130;k<span+130;k+=14)rect(b0+k,dy-1,2,1,'#ffe9a8');
+    for(let i=0;i<3;i++){const x=((i*290+G.t*(5+i*2)-par*2)%(W+80)+W+80)%(W+80)-40,y=hz-4+i*2;rect(x,y,10,2,S('#f2f2ee'));ctx.fillStyle=S('#f7f5ee');ctx.beginPath();ctx.moveTo(x+4,y);ctx.lineTo(x+4,y-12);ctx.lineTo(x+10,y-1);ctx.closePath();ctx.fill()}
+  },
+  // downtown: a skyline with a tall thin tower, the volcano faint behind it
+  city(hz,par,S,L){
+    const vx=760-par*1.2;for(let r=0;r<50;r+=2){const w=Math.round(r*2.1+6);rect(vx-w/2,hz-58+r,w,2,S(r<10?'#e3e9ee':'#9aa9b7'))}
+    const night=L.tod==='night';
+    for(let i=0;i<30;i++){
+      const bx=Math.round(40+i*23-par*2),bw=14+(i*7)%12,bhh=18+((i*53)%46)+(i%7===3?22:0);if(bx<-30||bx>W+10)continue;
+      rect(bx,hz-bhh+6,bw,bhh,S(['#6c7a88','#7b8896','#5d6b79','#8a96a2'][i%4]));
+      for(let wy=hz-bhh+10;wy<hz+2;wy+=5)for(let wx=bx+2;wx<bx+bw-2;wx+=4){const on=night?((wx*13+wy*7+i)%5)<2:false;if(night?on:((wx+wy+i)%3===0))rect(wx,wy,2,2,night?'#ffe3a0':S('#a9b6c1'))}
+    }
+    const tx=Math.round(520-par*2);rect(tx-1,hz-92,3,98,S('#7b8896'));rect(tx-7,hz-74,15,4,S('#8a96a2'));rect(tx,hz-104,1,12,S('#9aa6b2'));if(night)rect(tx,hz-106,2,2,'#ff6b5d');
+  }
+};
 function drawField(){
   rect(0,FT-8,W,H-FT+8,'#2f6a36');
   for(let x=-10;x<FL+10;x+=5){
@@ -2957,7 +3072,7 @@ function drawHUD(){
   // right info (on a touch screen the timeout button sits there instead)
   if(!touchUI)hud(W-10,0,0,CROP,()=>{
     rect(W-158,8,148,44,PAL.ink);rect(W-156,10,144,40,PAL.panel);
-    text(G.rain?'DRIZZLE':G.pnw?'OVERCAST':'GOLDEN HOUR',W-146,26,10,PAL.dim,'left',false);
+    {const L=G.look,lab=L.wx==='clear'?TOD_NAME[L.tod]:`${L.tod==='golden'?'DUSK':TOD_NAME[L.tod]} · ${WX_NAME[L.wx]}`;text(lab,W-146,26,lab.length>15?8:10,PAL.dim,'left',false)}
     text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
   });
   // notes along the bottom (on a touch screen, clear of the thumb buttons)
@@ -2995,8 +3110,28 @@ function render(){
   const shook=G.shake>0;if(shook){ctx.save();ctx.translate(Math.round(rand(-4,4)*Math.min(1,G.shake*3)),Math.round(rand(-3,3)*Math.min(1,G.shake*3)))}
   try{renderScene()}finally{if(shook)ctx.restore()}
 }
+// on the grass: darker at night (the players stay lit), a dusting of snow
+function drawWeatherGround(){
+  const L=G.look;
+  if(L.tod==='night'){rect(0,FT-8,W,H-FT+8,'rgba(8,14,40,.3)')}
+  else if(L.tod==='golden')rect(0,FT-8,W,H-FT+8,'rgba(255,170,90,.06)');
+  else if(L.tod==='morning')rect(0,FT-8,W,H-FT+8,'rgba(255,205,190,.05)');
+  if(L.wx==='downpour'||L.wx==='overcast'||L.wx==='drizzle')rect(0,FT-8,W,H-FT+8,`rgba(40,50,60,${L.wx==='downpour'?.14:.07})`);
+  if(L.wx==='snow')for(const d of G.dust){const X=sx(d.x);if(X<-2||X>W+2)continue;rect(X,sy(d.y),d.w,1,'rgba(240,244,248,.75)')}
+}
+// in the air, over everything: rain, snow, fog drifting across, a lightning flash
+function drawWeatherAir(){
+  const L=G.look;
+  if(L.wx==='drizzle'||L.wx==='downpour'){const hv=L.wx==='downpour';ctx.fillStyle=hv?'rgba(205,218,232,.55)':'rgba(200,215,230,.45)';for(const r of G.rainDrops)ctx.fillRect(Math.round(r.x),Math.round(r.y),1,hv?11:7)}
+  if(L.wx==='snow'){ctx.fillStyle='#f4f7fa';for(const f of G.flakes)ctx.fillRect(Math.round(f.x),Math.round(f.y),f.r,f.r)}
+  if(L.wx==='fog'){const n=L.tod==='night';rect(0,FT-8,W,H-FT+8,n?'rgba(70,80,94,.18)':'rgba(222,228,232,.16)');
+    ctx.fillStyle=n?'rgba(90,102,118,.09)':'rgba(230,234,238,.11)';
+    for(let i=0;i<5;i++){const x=((i*311+G.t*(8+i*3)-G.camX*4)%(W+500)+W+500)%(W+500)-250,y=FT+30+i*72;
+      for(const[dx,dy,rx,ry]of[[0,0,170,18],[-40,-6,110,12],[60,4,120,12]]){ctx.beginPath();ctx.ellipse(x+dx,y+dy,rx,ry,0,0,Math.PI*2);ctx.fill()}}}
+  if(G.flash>0){ctx.globalAlpha=Math.min(.55,G.flash*1.8);rect(0,0,W,H,'#eef2ff');ctx.globalAlpha=1}
+}
 function renderScene(){
-  drawSky();drawField();drawGroundLayer();
+  drawSky();drawField();drawWeatherGround();drawGroundLayer();
   const ents=G.off.map(e=>[e,G.meCol]).concat(G.def.map(e=>[e,G.oppCol]));
   ents.sort((a,b)=>a[0].y-b[0].y);
   for(const[e,c]of ents)drawPlayer(e,c);
@@ -3004,7 +3139,7 @@ function renderScene(){
   drawLegends();
   drawFx();
   G.aimR=null;drawAim();drawOpenDots();drawRing();
-  if(G.rain){ctx.fillStyle='rgba(200,215,230,.45)';for(const r of G.rainDrops)ctx.fillRect(Math.round(r.x),Math.round(r.y),1,7)}
+  drawWeatherAir();
   drawHUD();drawBanner();
   if(note){note.t-=1/60;text(note.s.toUpperCase(),W/2,H-30,PHONE?15:12,PAL.chalk,'center');if(note.t<=0)note=null}
   cvs.style.cursor=(!G.demo&&G.phase==='live'&&!ui.firstElementChild)?'none':'default';
@@ -3134,7 +3269,7 @@ function pregame(o){
     <div class="versus">${side(o.me.team,o.me.ro)}<div class="vs">VS</div>${side(o.opp.team,o.opp.ro,true)}</div>
     <div id="stylepick"></div>
     ${o.career?`<p class="small dim">Difficulty: ${diffLabel(G.diff)}. Change it in Settings on your program's main screen, before a game.</p>`:'<div id="qdiff"></div>'}
-    <p class="conditions">At ${esc(v.name)}, ${esc(v.city)}, ${v.st}. ${G.rain?'Light drizzle':G.pnw?'Overcast':'Clear, sun going down'}. Wind ${G.wind.mph} mph${G.wind.mph>=10?', so hucks will drift':''}. First to ${G.target}, half at ${Math.ceil(G.target/2)}.</p>
+    <p class="conditions">At ${esc(v.name)}, ${esc(v.city)}, ${v.st}. ${lookLine(G.look)}. Wind ${G.wind.mph} mph${G.wind.mph>=10?', so hucks will drift':''}. First to ${G.target}, half at ${Math.ceil(G.target/2)}.</p>
     <div class="row between actions"><button class="btn alt" id="pback">Back</button><button class="btn" id="pull" data-primary>Line up <span class="kbd">Enter</span></button></div>
   </div></div>`);
   showStylePicker(document.getElementById('stylepick'),o.career?'coach':'quick',o.career?'ro':'');
@@ -4046,7 +4181,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive)};
+window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
 </script>
 </body>
