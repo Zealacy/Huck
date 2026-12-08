@@ -351,7 +351,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 46 · Dec 5';
+const VERSION='Version 46.1 · Dec 8';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -742,11 +742,11 @@ const VIEWS={lks:'sound',bal:'sound',bai:'sound',gar:'city',nws:'city',lin:'city
 const TOD_NAME={morning:'MORNING',day:'MIDDAY',golden:'GOLDEN HOUR',night:'NIGHT'};
 const WX_NAME={clear:'CLEAR',overcast:'OVERCAST',drizzle:'DRIZZLE',downpour:'DOWNPOUR',fog:'FOG',snow:'SNOW'};
 const WET=new Set(['drizzle','downpour','snow']); // what counts as a wet game (the other team leans a little more on zone)
-function wpick(o){let r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);for(const k in o){r-=o[k];if(r<=0)return k}return Object.keys(o)[0]}
+function wpickKey(o){let r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);for(const k in o){r-=o[k];if(r<=0)return k}return Object.keys(o)[0]}
 function pickLook(venue){
   const env=VIEWS[venue.id]||(venue.st==='CA'?'hills':'volcano'),ca=venue.st==='CA';
-  const tod=wpick({morning:.2,day:.25,golden:.3,night:.25});
-  const wx=ca?wpick({clear:.55,overcast:.13,fog:env==='bay'?.3:.15,drizzle:.08}):wpick({clear:.2,overcast:.28,drizzle:.22,downpour:.08,fog:.12,snow:.1});
+  const tod=wpickKey({morning:.2,day:.25,golden:.3,night:.25});
+  const wx=ca?wpickKey({clear:.55,overcast:.13,fog:env==='bay'?.3:.15,drizzle:.08}):wpickKey({clear:.2,overcast:.28,drizzle:.22,downpour:.08,fog:.12,snow:.1});
   return{env,tod,wx};
 }
 // how the day reads, for the HUD and the pre-game screen
