@@ -138,7 +138,7 @@ tr.me td{background:var(--panel-2);color:var(--gold)}
 /* how-to */
 .how{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*18);max-width:calc(var(--u)*780)}
 .how ul{margin:0;padding-left:calc(var(--u)*18);display:flex;flex-direction:column;gap:calc(var(--u)*6);font-size:calc(var(--u)*15)}
-.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:calc(var(--u)*8) calc(var(--u)*12);font-size:calc(var(--u)*15);align-items:center}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:calc(var(--u)*8) calc(var(--u)*12);font-size:calc(var(--u)*15);align-items:center;align-content:start}
 /* defense */
 .dpanel{width:calc(var(--u)*560)}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*10)}
@@ -352,7 +352,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 47.1 · Dec 9';
+const VERSION='Version 47.2 · Dec 9';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1729,7 +1729,7 @@ function contest(rcv,px,py,ux,uy,rcvDist,huck,late,skip){
   }
   return{pD:bestP,by:best};
 }
-// What the ring under a receiver shows: the D chance if you threw it to him right now.
+// What the open dot over a receiver shows: the D chance if you threw it to him right now.
 // It predicts the race: you lead him, the disc flies, his defender reacts and runs at the same
 // spot. It also turns red if a defender is standing in the lane on a flat throw.
 // Where to put the disc so it arrives where he'll be: lead him by the flight time.
@@ -3243,21 +3243,20 @@ function showHow(back){
       </div>
       <ul>
         <li>You control whoever holds the disc. Throwers can't run, so every point is a chain of passes into the end zone on the right.</li>
-        <li>Your cutters run a vertical stack: one at a time, front of the stack cuts under, back of the stack goes deep, then they clear out and rejoin at the back. Watch for the jab step: that's the next cutter going.</li>
-        <li>Catches come down to position. If the receiver is between the disc and his defender, he catches it. If the defender is between the disc and the receiver, it's usually a D. On hucks, whoever is under it wins. Good hands or good defense can still steal one from a bad spot.</li>
         <li>The dot over each teammate shows how open he is if you threw it to him right now: <b class="good">green</b> is open, <b class="gold">yellow</b> is contested, <b class="bad">red</b> means his defender will probably get it. The one your aim would send gets a white ring.</li>
         <li>The <b class="bad">red wedge</b> is the mark. Throws into it can get point-blocked. Fake first, or throw to the open side.</li>
-        <li>The marker counts to ten. Throw before the stall, and expect a dump cut from your handler around 6.</li>
+        <li>Catches come down to position. If the receiver is between the disc and his defender, he catches it. If the defender is between the disc and the receiver, it's usually a D. On hucks, whoever is under it wins. Good hands or good defense can still steal one from a bad spot.</li>
+        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often. Miss it (early, late, or no press) and he's much less likely to come down with it.</li>
+        <li>A D doesn't always end it. Sometimes the defender catches it clean, but usually he knocks it loose, and a loose disc is live until it hits the ground: catch it and you keep it (in the end zone, that's a goal), but if one of them catches it, it's an interception. Players bid on loose and contested discs with layouts even when they won't get there.</li>
+        <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points. In Vertical, cuts come from the back of the stack, where there's the most room, and each cutter rejoins at the front. Watch for the jab step: that's the next cutter going.</li>
+        <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
+        <li>The marker counts to ten. Throw before the stall. Around 6 your handler comes in for the dump and a cutter takes off deep, in case the dump is covered.</li>
+        <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
         <li>Lose the disc and your line plays defense. Call Person or Zone and watch it play out. Games go to 7.</li>
         <li>Rosters have 14 players (a head coach program can buy more spots). Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire and slow down, so rotate.</li>
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
-        <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
-        <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>A D doesn't always end it. Sometimes the defender catches it clean, but usually he knocks it loose, and a loose disc is live until it hits the ground: catch it and you keep it (in the end zone, that's a goal), but if one of them catches it, it's an interception. Players bid on loose and contested discs with layouts even when they won't get there.</li>
         <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
-        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often. Miss it (early, late, or no press) and he's much less likely to come down with it.</li>
         <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
-        <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points.</li>
       </ul>
     </div>
     <div class="row end actions"><button class="btn" id="back" data-primary>Got it <span class="kbd">Enter</span></button></div>
