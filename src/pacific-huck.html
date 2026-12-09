@@ -186,6 +186,7 @@ td.pos{font-family:var(--font-display);font-size:calc(var(--u)*11);color:var(--s
 .fac-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*12)}
 .fac{background:var(--ink);padding:calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);min-width:0}
 .fac .facb{margin-top:auto;gap:calc(var(--u)*8);flex-wrap:wrap}
+.buysp{gap:calc(var(--u)*10);flex-wrap:wrap;margin:calc(var(--u)*6) 0}
 .facc{display:flex;flex-direction:column;gap:calc(var(--u)*4)}
 .meter2{height:calc(var(--u)*8);background:var(--panel-2)}.meter2 i{display:block;height:100%;background:var(--sea)}
 .meter2 i.mid{background:var(--gold)}.meter2 i.low{background:var(--red)}
@@ -336,7 +337,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 46.1 · Dec 8';
+const VERSION='Version 47 · Dec 9';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -3485,6 +3486,21 @@ function canUpgrade(p,a){return p[a]<10&&(p.cap?p[a]<p.cap[a]:(ATTR.reduce((t,k)
 const maxedOut=p=>!ATTR.some(a=>canUpgrade(p,a)); // nothing left to upgrade: every skill is at its ceiling
 // a maxed-out player is done developing: he doesn't earn skill points, and any he was holding are gone
 function capSP(p){if(maxedOut(p))p.sp=0}
+// Buying skill points with coaching credits. The first one you buy a player in a season costs SP_PRICE CC and
+// each one after that costs 1 CC more, back to SP_PRICE next season. Nobody sells a point to a maxed-out player.
+const SP_PRICE=3;
+const boughtThisYear=p=>p.boughtYr===CAR.year?(p.bought||0):0;
+const spPrice=p=>SP_PRICE+boughtThisYear(p);
+// skill points still needed to take him all the way to his ceilings (cheapest upgrades first)
+function spToMax(p){const q={...p};let n=0;for(let g=0;g<80;g++){const a=ATTR.filter(k=>canUpgrade(q,k)).sort((x,y)=>q[x]-q[y])[0];if(!a)break;n+=spCost(q[a]);q[a]++}return n}
+const hasEnoughSP=p=>(p.sp||0)>=spToMax(p); // more would be wasted: points vanish once he's maxed out
+const canBuySP=p=>!!CAR&&CAR.mode==='coach'&&!maxedOut(p)&&!hasEnoughSP(p)&&CAR.cc>=spPrice(p);
+function buySP(p){
+  if(!canBuySP(p))return false;
+  CAR.cc-=spPrice(p);p.sp=(p.sp||0)+1;
+  if(p.boughtYr!==CAR.year){p.boughtYr=CAR.year;p.bought=0}
+  p.bought++;return true;
+}
 // Legendary cellys. A player rated 9.0 or better with every skill at its ceiling unlocks one, picked at random
 // (from the ones nobody else on the roster has yet, while there are any), and does it after every goal he scores
 // from then on. Each player only ever has the one.
@@ -3775,10 +3791,10 @@ function showCoachHub(){
   show(`<div class="screen"><div class="panel hub">
     <div class="row between"><div><div class="eyebrow">Head coach · Year ${CAR.year}</div><h2>${esc(t.name)}</h2>
       <div class="dim">${esc(t.city)}, ${t.st} · ${st.w}-${st.l} this year · ${CAR.titles} title${CAR.titles===1?'':'s'} · ${CAR.totals.w}-${CAR.totals.l} all-time</div></div>
-      <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities">${CAR.cc} CC</span><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
+      <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities and skill points">${CAR.cc} CC</span><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
     <div class="hub-grid coach">
       <section class="card">
-        <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
+        <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing, or buy them with CC. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
         <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th class="xs">Yr</th><th class="n">OVR</th><th>Now</th><th class="xs">Ceiling</th><th>Line</th><th class="n xs">G/A/D</th><th class="n" title="Skill points to spend">SP</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="dim small">Team OVR ${teamRating(ro).toFixed(1)} · Depth ${depthRating(ro).toFixed(1)} · ${cnt('H')} handlers, ${cnt('C')} cutters, ${cnt('D')} defenders · ${(CAR.jv||[]).length} on JV</div>
       </section>
@@ -3794,7 +3810,7 @@ function showCoachHub(){
   on('kcode',()=>{saveProgram();showSaveCodes(showCoachHub)});
 }
 function cleanName(v,max){return String(v||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max)}
-function showCoachPlayer(id,renaming,note){
+function showCoachPlayer(id,renaming,note,bought){
   const S=CAR.season,list=myRoster().slice().sort((a,b)=>('HCD'.indexOf(a.pos)-'HCD'.indexOf(b.pos))||(ovr(b)-ovr(a)));
   const i=list.findIndex(p=>p.id===id),p=list[i];if(!p){showCoachHub();return}
   const ps=S.pstats[p.id]||{g:0,a:0,d:0,pts:0};
@@ -3808,9 +3824,10 @@ function showCoachPlayer(id,renaming,note){
         <label for="rnf">First<input id="rnf" maxlength="14" value="${esc(p.first)}" autocomplete="off"></label>
         <label for="rnl">Last<input id="rnl" maxlength="16" value="${esc(p.last)}" autocomplete="off"></label>
         <button class="btn small" id="rnsave" data-primary>Save</button><button class="btn alt small" id="rncancel">Cancel</button></div>`
-      :`<div class="row"><h2>${esc(pname(p))}</h2><button class="btn alt small" id="rename">Rename</button></div>`}</div><span class="ccbadge" title="His skill points">${sp} SP</span></div>
+      :`<div class="row"><h2>${esc(pname(p))}</h2><button class="btn alt small" id="rename">Rename</button></div>`}</div><div class="row"><span class="ccbadge" title="Your coaching credits">${CAR.cc} CC</span><span class="ccbadge" title="His skill points">${sp} SP</span></div></div>
     <div class="row between small"><span class="dim">Next skill point: ${xp} / ${XP_PER_SP} XP</span><span class="dim">Earned by playing (points, goals, assists, blocks, catches, wins) and a little from practice</span></div>
     <div class="xpbar"><i style="width:${Math.round(100*xp/XP_PER_SP)}%"></i></div>
+    <div class="row buysp"><button class="btn small alt" id="buysp" ${canBuySP(p)?'':'disabled'}>${atCeil?'Maxed out':hasEnoughSP(p)?'Enough to max out':`Buy a skill point · ${spPrice(p)} CC`}</button><span class="${bought?'gold':'dim'} small" ${bought?'role="status"':''}>${bought?esc(bought):atCeil?'He doesn’t need any more skill points.':hasEnoughSP(p)?'He already has the skill points to reach every ceiling.':CAR.cc<spPrice(p)?`You have ${CAR.cc} CC. Win games to earn more.`:`Spend coaching credits on him. Each one you buy him this season costs 1 CC more than the last${boughtThisYear(p)?` (${boughtThisYear(p)} bought so far)`:''}.`}</span></div>
     <div class="row between"><span>Now <span class="stars">${starStr(starsOf(p))}</span> <span class="dim">OVR ${ovr(p).toFixed(1)}</span></span><span>Ceiling <span class="stars">${starStr(starsAt(p.pot||ovr(p)))}</span> <span class="dim">OVR ${(p.pot||ovr(p)).toFixed(1)}</span></span></div>
     ${rows}
     ${note?`<p class="gold small" role="status">${esc(note)}</p>`:''}
@@ -3821,6 +3838,7 @@ function showCoachPlayer(id,renaming,note){
   </div></div>`);
   ui.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.up,c=spCost(p[a]);if((p.sp||0)>=c&&canUpgrade(p,a)){p.sp-=c;p[a]++;const done=maxedOut(p);capSP(p);const lg=unlockLegends().includes(p);saveProgram();SFX.level();
     showCoachPlayer(p.id,false,lg?`Legendary celly unlocked: ${LEGENDS[p.celly]}! He’s maxed out at ${ovr(p).toFixed(1)} OVR, and he’ll do it after every goal he scores.`:done?'He’s maxed out: every skill is at its ceiling, so he’s done earning skill points.':'')}}));
+  on('buysp',()=>{if(buySP(p)){saveProgram();SFX.click();showCoachPlayer(p.id,false,'',`Bought a skill point for ${spPrice(p)-1} CC. He has ${p.sp} to spend.${maxedOut(p)?'':` The next one costs ${spPrice(p)} CC.`}`)}});
   on('pprev',()=>showCoachPlayer(list[(i-1+list.length)%list.length].id));
   on('pnext',()=>showCoachPlayer(list[(i+1)%list.length].id));
   on('pback',showCoachHub);
@@ -3927,7 +3945,7 @@ function coachGameEnd(res){
       <div class="card">
         <h3>Coaching credits</h3>
         <table><tbody>${lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="n gold">+${l[1]} CC</td></tr>`).join('')||'<tr><td class="dim">No credits for a forfeit.</td></tr>'}</tbody></table>
-        <div class="sp">${CAR.cc} CC for facilities</div>
+        <div class="sp">${CAR.cc} CC to spend</div>
         ${worn.map(n=>`<div class="small ${n.bad?'bad':'gold'}">${esc(n.t)}</div>`).join('')}
         <h3>Skill points earned</h3>
         <div class="small">${earned.length?earned.sort((a,b)=>b.got-a.got).map(x=>`${esc(pname(x.p))} +${x.got} <span class="dim">(${x.p.sp} to spend)</span>`).join('<br>'):'<span class="dim">Nobody earned a new point this game.</span>'}</div>
