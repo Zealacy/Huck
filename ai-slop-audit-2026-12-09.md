@@ -39,9 +39,9 @@ Searched December 2026; sources below. Two design blogs (developersdigest.tech a
 | 3 | How to Play: the stall bullet | Stale. It mentions only the dump at 6, not the deep cutter added in 47.1. | Subtle | Fixed: names the dump and the deep cutter |
 | 4 | How to Play: the bullet list | 16 bullets added one feature at a time in no order (offense style comes last, after settings; catch ring sits between cellys and settings). It reads as accretion nobody edited. | Subtle | Fixed: grouped as throwing and catching, offense, defense, roster, head coach, settings; wording kept |
 | 8 | README "Position decides catches" | Stale. It said "the ring under each receiver" shows openness; it's a dot over each teammate (the ring is the catch-ring minigame). A code comment said the same. | Subtle | Fixed in both places |
-| 5 | README "Modes" | 20+ bullets, each opening with a bold label and running to a paragraph of exact mechanics and percentages. This is the inline-header list pattern, and it's a wall. | Subtle | Needs your call (see below) |
-| 6 | Repo root `s_*.png` | Six screenshots from the first day of the project (Nov 17), not referenced anywhere. They show an old version on the GitHub front page. | Subtle | Needs your call |
-| 7 | Page head | No `description` or social preview image, so a shared link shows a bare title. Not a slop tell, but a default left unset. | Subtle | Needs your call |
+| 5 | README "Modes" | 20+ bullets, each opening with a bold label and running to a paragraph of exact mechanics and percentages. This is the inline-header list pattern, and it's a wall. | Subtle | Fixed (option a): two plain sections, *Playing* and *Head coach*, with one- or two-sentence bullets and no exact percentages or bold labels. Settings and the phone notes were trimmed the same way. Down from about 3,700 words to 1,400 |
+| 6 | Repo root `s_*.png` | Six screenshots from the first day of the project (Nov 17), not referenced anywhere. They show an old version on the GitHub front page. | Subtle | Fixed: removed |
+| 7 | Page head | No `description` or social preview image, so a shared link shows a bare title. Not a slop tell, but a default left unset. | Subtle | Fixed: `build.sh` adds a description, Open Graph and Twitter card tags, and `icons/preview.png` (1200×630, the title over a night game under the lights) |
 
 ## After the fixes
 - Every bullet left in How to Play was checked against the code: open dots, timeouts (two), the settings contents, and roster size.
@@ -49,8 +49,4 @@ Searched December 2026; sources below. Two design blogs (developersdigest.tech a
 - The full regression suites were run after the changes.
 
 ## Needs a human
-- **#5 README:** a voice and structure call. Two options:
-  - (a) Two plain sections, *Playing* and *Head coach*, with each bullet cut to one or two sentences and the exact percentages dropped.
-  - (b) Keep the current list but trim each bullet hard and drop most of the bold labels.
-- **#6 `s_*.png`:** deleting tracked files, so this waits for a yes.
-- **#7 Meta description and social image:** optional.
+Nothing left from this audit. All the art is drawn in code at one pixel scale, so there's no raster art to redraw.
