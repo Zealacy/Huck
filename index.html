@@ -883,14 +883,14 @@ const markBlockK=()=>G&&G.oppBall?byLevel(DTUNE.mb):1+.35*diffL();
 const dropK=()=>G&&G.oppBall?byLevel(DTUNE.dr):1+.4*diffL();
 // defense-point balance (set from harness measurements): how often your line gets its hands on their throws, by difficulty
 // Each table runs Easy, Normal, Hard, Doom, Despair (L = -1, 0, 1, 2, 3.5); Dynamic falls in between.
-const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],
+const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],ob:[0,-.65,-1.05,-1.4,.3],
   // their thrower: what a turnover costs in yards (a lot: it's the point), how much yards past kn count (flat, huck),
   // a swing's and a dump's fresh look, how choosy he is early in the count, and how long he looks after a catch
   to:80,hf:.3,fl:.15,kn:6,sw:1.5,dmp:2,wt:2,hd:[.5,1]};
 const DLV=[-1,0,1,2,3.5];
 function byLevel(t){const L=clamp(diffL(),-1,3.5);let i=0;while(i<3&&L>DLV[i+1])i++;return lerp(t[i],t[i+1],(L-DLV[i])/(DLV[i+1]-DLV[i]))}
 // the difficulty's rating boost for their players: as before on your offense, set by the tables on a defense point
-const theirBoost=()=>oppBoost(diffL())*(G&&G.oppBall?byLevel(DTUNE.bst):1);
+const theirBoost=()=>G&&G.oppBall?oppBoost(diffL())*byLevel(DTUNE.bst)+byLevel(DTUNE.ob):oppBoost(diffL());
 const defDK=()=>G&&G.oppBall?byLevel(DTUNE.dk):1; // how often your line gets its hands on their throws
 function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
@@ -2495,14 +2495,14 @@ function laneThreat(h,ax,ay,e){
 // The choice itself. Each option: kind (up, huck, swing, dump), dv (what the spot is worth over where he is), o (the
 // D chance as he reads it) and block (the hand-block chance if it goes into the mark). canFake: he has a fake to sell.
 function throwChoice(opts,st,read,canFake){
-  let best=null,bv=-1e9,want=null,wv=-1e9;
+  let best=null,bv=-1e9,want=null,wv=-1e9;const TO=Array.isArray(DTUNE.to)?byLevel(DTUNE.to):DTUNE.to;
   for(const q of opts){
     // what it gains, plus a fresh count (a stall is a turnover, so that's worth more and more as it climbs), plus a
     // fresh look after a dump
     const v=gainVal(q.dv,q.kind==='huck')+.35*st*st+(q.kind==='dump'?DTUNE.dmp:q.kind==='swing'?DTUNE.sw:0);
-    const risk=1-(1-q.o)*(1-q.block),val=v*(1-risk)-risk*DTUNE.to;
+    const risk=1-(1-q.o)*(1-q.block),val=v*(1-risk)-risk*TO;
     if(val>bv){bv=val;best=q}
-    const val0=v*(1-q.o)-q.o*DTUNE.to; // what it'd be worth if the mark weren't there
+    const val0=v*(1-q.o)-q.o*TO; // what it'd be worth if the mark weren't there
     if(q.inWedge&&val0>wv){wv=val0;want=q}
   }
   // the throw he wants is into the mark: sell a fake first, then come back to it
