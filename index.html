@@ -160,6 +160,7 @@ tr.me td{background:var(--panel-2);color:var(--gold)}
 .ticker{font-size:calc(var(--u)*16);display:flex;flex-direction:column;gap:calc(var(--u)*5);min-height:calc(var(--u)*130)}
 .ticker p{animation:tick .25s steps(3) both}
 .ticker .big{font-family:var(--font-display);font-size:calc(var(--u)*20)}
+.ticker .call{color:var(--gold)}
 .good{color:var(--sea)}.bad{color:var(--red)}.gold{color:var(--gold)}
 @keyframes tick{from{opacity:0;transform:translateX(calc(var(--u)*-8))}to{opacity:1;transform:none}}
 /* program hub */
@@ -305,7 +306,8 @@ html.phone th,html.phone td.small{white-space:nowrap}
 html.phone .hof-boards{grid-template-columns:repeat(2,minmax(0,1fr))}
 html.phone .lc{grid-template-columns:minmax(0,1fr) calc(var(--u)*16) auto calc(var(--u)*44) auto;font-size:calc(var(--u)*14)}
 html.phone .rename{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-html.phone .ticker .big{font-size:calc(var(--u)*18)}
+html.phone .ticker{font-size:calc(var(--u)*15);gap:calc(var(--u)*3);min-height:0}
+html.phone .ticker .big{font-size:calc(var(--u)*17)}
 html.phone .stylepick.compact .sbtn{font-size:calc(var(--u)*12)}
 /* fingers: everything you tap is at least 44px, and the hints a mouse would hover for are written out */
 html.touch .btn,html.touch .tile,html.touch button.lc,html.touch .tog,html.touch .plus,html.touch .choice{min-height:44px}
@@ -2305,6 +2307,9 @@ function doCatch(e,f,label){
   else if(label==='TOE'){faceTo(e,G.disc.x);act(e,'toe');fx('toe',90,e.y,0);fx('dust',90,e.y,0)} // toes on the line, reaching back
   else{faceTo(e,thrEnt.x);act(e,label==='SKYED!'?'sky':'catch')} // hands toward where it came from
   if(G.evLog){
+    if(G.evLog){ // a teammate who beats the man it was meant for: the throw was to whoever caught it
+      let tv=null;for(let q=G.evLog.length-1;q>=0&&!tv;q--)if(G.evLog[q].k==='throw')tv=G.evLog[q];
+      if(tv&&tv.to!==e.p.base){tv.aim=tv.to;tv.to=e.p.base}}
     logEv('catch',{p:e.p.base,from:thrEnt.p.base,x:e.x,y:e.y,gain:e.x-(f.fx??e.x),layout:label==='LAYOUT!'});
     let nd=null,dd=1.5;for(const d of G.def){const q=dist(d.x,d.y,e.x,e.y);if(q<dd){dd=q;nd=d}}
     if(nd)logEv('near',{p:nd.p.base,d:dd});
@@ -2522,13 +2527,13 @@ function update(dt){
   if(G.flight&&G.flight.ring&&G.flight.ring.grade==null){dt*=RING_SLOW;G.flight.ring.clock+=dt} // the ring is closing: slow motion
   G.t+=dt;
   updateFx(dt);
-  if(G.banner){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null}
+  if(G.banner&&!G.headless){G.banner.t-=dt;if(G.banner.t<=0)G.banner=null} // a point simulated out of sight doesn't use up what's on screen
   updateWeather(dt);
   const ph=G.phase;
   if(G.fake>0)G.fake-=dt;if(G.fakeCd>0)G.fakeCd-=dt;
   if(ph==='ready'){G.readyT-=dt;if(G.readyT<=0)G.phase='live'}
   if(!G.demo&&!G.oppBall&&(ph==='live'||ph==='flight'))G.load+=dt*.5; // a defense point adds a flat load instead
-  for(const t of G.toasts)t.t-=dt;G.toasts=G.toasts.filter(t=>t.t>0);
+  if(!G.headless){for(const t of G.toasts)t.t-=dt;G.toasts=G.toasts.filter(t=>t.t>0)}
   if(ph==='ready'||ph==='live'||ph==='flight'||ph==='dead'){
     for(const o of G.off){o.hist.push([G.t,o.x,o.y]);while(o.hist.length>2&&o.hist[0][0]<G.t-1.2)o.hist.shift()}
     if(ph==='live')liveLogic(dt);
@@ -2578,7 +2583,7 @@ function beginDefPoint(x,fromPull,y){
   G.dScheme=(G.dset&&G.dset.scheme)||'person';
   G.demoTimer=rand(.6,1.2);
   setupPossession(FL-x,py,fromPull?`${G.opp.team.abbr} RECEIVE`:`${G.opp.team.abbr} BALL`);
-  const h=G.off[G.holder];logEv('pickup',{p:h.p.base,x:h.x,y:h.y,pull:!!fromPull});
+  const h=G.off[G.holder];logEv('pickup',{p:h.p.base,x:h.x,y:h.y,pull:!!fromPull,scheme:G.dScheme});
 }
 // their possession is over (a goal, or you got it back); the result is put on the board by applyDefResult
 function defEnd(res){
@@ -2616,104 +2621,172 @@ function applyDefResult(res){
   buildEnts();
   setupPossession(res.x,res.y,'YOUR DISC');
 }
+// The play-by-play of a simulated defense point, told from what happened (the event log): where they pick it up,
+// the coach's calls, the moments worth telling (a huck and how it came down, a big gain, the zone or the trap
+// getting beaten, a near-D, a layout bid, a sub, the stall getting high) and how it ended. 4 to 9 lines. Each
+// moment has a few ways to say it, and the same way never comes up twice running.
+const PBP_WHY={wind:"The wind's up.",rain:'Wet disc.','weak throwers':'Their throwers are shaky.','strong throwers':'They can throw.',
+  pinned:"They're on the sideline.",'zone beaten':'The cup got carved up.','cutters open':'Their cutters are running free.',middle:"It's back in the middle.",
+  tired:'Legs are going.','fresh legs':'Fresh legs.','strong thrower':'Big arm on the disc.','weak thrower':'Shaky arm on the disc.'};
+const PBP={
+  pull:[(p)=>`${tag(p)} takes your pull and walks it up.`,(p)=>`Your pull. ${tag(p)} has it.`,(p)=>`${tag(p)} picks up the pull.`],
+  pick:[(p,y)=>`${tag(p)} picks it up ${y} yards out.`,(p,y)=>`Their disc, ${y} yards from the end zone. ${tag(p)} checks it in.`,(p,y)=>`${tag(p)} has it ${y} out.`],
+  set:[s=>s==='zone'?'Your line sets the cup.':'Your line picks up their marks.',s=>s==='zone'?'Zone D to start.':'Person D to start.'],
+  coach_zone:[w=>`Coach calls the zone. ${w}`,w=>`Zone, says the coach. ${w}`],
+  coach_person:[w=>`Coach goes to person D. ${w}`,w=>`Everyone picks up a mark. ${w}`],
+  coach_trapOn:[w=>`Coach calls the trap. ${w}`,()=>`Trap's on. The mark seals the sideline.`],
+  coach_trapOff:[w=>`Trap's off. ${w}`,w=>`Coach takes the trap off. ${w}`],
+  coach_press:[w=>`Coach wants a tight mark. ${w}`,w=>`Pressure on. ${w}`],
+  coach_ease:[w=>`Coach eases off the mark. ${w}`,w=>`Coach backs the pressure off. ${w}`],
+  coach_poach:[w=>`Coach has the line sag into the lanes. ${w}`,w=>`The poach is on. ${w}`],
+  coach_home:[w=>`Coach tells everyone to stay home. ${w}`,w=>`Tight on the cutters, says the coach. ${w}`],
+  coach_force:[()=>`Coach changes the force.`,()=>`New force on the mark.`],
+  huck:[(a,b)=>`${tag(a)} puts it up for ${tag(b)}...`,(a,b)=>`${tag(a)} lets it fly to ${tag(b)}...`,(a,b)=>`Huck! ${tag(a)} looks deep for ${tag(b)}...`],
+  hauled:[b=>`${b.last} hauls it in.`,b=>`${b.last} runs it down.`],
+  gain:[(a,b,g)=>`${tag(a)} hits ${tag(b)} up the line for ${g}.`,(a,b,g)=>`${tag(b)} gets free under. ${g} yards from ${a.last}.`,(a,b,g)=>`${a.last} to ${tag(b)}, a ${g}-yard gain.`],
+  seam:[(a,b)=>`${a.last} finds ${tag(b)} through the cup.`,(a,b)=>`Swing, swing, and ${tag(b)} is through the zone.`],
+  beatTrap:[p=>`${tag(p)} gets it off the sideline. The trap's beaten.`,p=>`Swing to ${tag(p)}. They're out of the trap.`],
+  beatBreak:[p=>`Break throw to ${tag(p)}. Your mark got beaten.`,p=>`${tag(p)} catches the break. The mark bit.`],
+  near:[(d,r)=>`${pname(d)} was right on ${r.last}.`,(d,r)=>`${d.last} nearly had that one. ${r.last} hangs on.`],
+  bid:[d=>`${pname(d)} lays out... just short.`,d=>`Big bid from ${d.last}. No luck.`],
+  sub:[(o,i)=>`${pname(o)} is hurt on the play. ${pname(i)} comes on.`,(o,i)=>`${o.last} goes down. ${pname(i)} subs in.`],
+  subT:[(o,i)=>`Their ${tag(o)} is hurt. ${tag(i)} comes on.`,(o,i)=>`${tag(o)} limps off. ${tag(i)} takes the spot.`],
+  stall:[(n,m)=>m?`Stall ${n}... ${m.last} is counting.`:`Stall ${n}...`,(n,m)=>m?`${m.last} on the mark: ${n}...`:`The count's at ${n}...`],
+  swing:[(a,b)=>`${a.last} swings it to ${b.last}.`,(a,b)=>`${b.last} takes the swing from ${a.last}.`],
+  dump:[(a,b)=>`Dump to ${b.last}. The count starts over.`,(a,b)=>`${a.last} resets to ${b.last}.`],
+  pass:[(a,b)=>`${a.last} to ${b.last}.`,(a,b)=>`${a.last} hits ${b.last} on the in-cut.`],
+  look:[(a,b)=>`${tag(a)} looks for ${b.last}...`,(a,b)=>`${a.last} lets it go to ${b.last}...`],
+  work:[()=>'They work it around.',()=>'The disc moves side to side.'],
+  'end_goal.x':[(s,a,T)=>a?`${tag(a)} to ${tag(s)} in the end zone. Point ${T}.`:`${tag(s)} in the end zone. Point ${T}.`,(s,a,T)=>`${tag(s)} catches the goal. Point ${T}.`,(s,a,T)=>a?`${a.last} finds ${tag(s)}. Point ${T}.`:`${tag(s)} scores. Point ${T}.`],
+  'end_d.pick':[d=>`PICKED OFF! ${pname(d)} jumps the lane.`,d=>`${pname(d)} reads it and takes it away!`],
+  'end_d.layout':[d=>`LAYOUT D! ${pname(d)} gets there.`,d=>`${pname(d)} lays out for the block!`],
+  'end_d.sky':[d=>`SKYED! ${pname(d)} goes up and takes it.`,d=>`${pname(d)} skies everyone for the D!`],
+  'end_d.tip':[d=>`Tipped, and ${pname(d)} grabs it!`,d=>`${pname(d)} catches the tip. Your disc!`],
+  'end_d.plain':[d=>`BLOCKED! ${pname(d)} gets the D.`,d=>`D! ${pname(d)} knocks it down.`],
+  'end_d.none':[()=>`Knocked down. Your disc!`,()=>`It's batted away. Turnover!`],
+  'end_block.hand':[d=>`POINT BLOCK! ${pname(d)} gets a hand on it.`,d=>`${pname(d)} blocks it off the hand!`],
+  'end_block.none':[()=>`Point block! Your disc.`,()=>`Blocked at the mark. Turnover!`],
+  'end_drop.r':[r=>`Drop! ${r.last} can't hang on.`,r=>`${r.last} drops it. Turnover!`],
+  'end_drop.none':[()=>`Dropped! Your disc.`,()=>`It's on the ground. Turnover!`],
+  'end_turf.t':[t=>`${t.last}'s throw dies on the grass. Turnover!`,t=>`${t.last} throws it away. Your disc!`],
+  'end_turf.none':[()=>`The throw dies on the grass. Turnover!`,()=>`Thrown away. Your disc!`],
+  'end_out.r':[r=>`${r.last} catches it out of bounds. Turnover!`,r=>`${r.last} is over the line. Out!`],
+  'end_out.t':[t=>`${t.last}'s throw sails out. Turnover!`,t=>`Out of bounds off ${t.last}'s hand.`],
+  'end_out.none':[()=>`Out of bounds. Your disc.`,()=>`It sails out. Turnover!`],
+  'end_stall.m':[m=>`STALL TEN! ${pname(m)} on the mark.`,m=>`Stalled! ${pname(m)} counts it out.`],
+  'end_stall.none':[()=>`STALL TEN! Your disc.`,()=>`Stalled out. Your disc!`],
+};
+const PBP_LAST={}; // the way each moment was last told, across points
+function pbpSay(group,...a){
+  const T=PBP[group],n=T.length;let i=Math.floor(Math.random()*n);
+  if(n>1&&PBP_LAST[group]===i)i=(i+1+Math.floor(Math.random()*(n-1)))%n;
+  PBP_LAST[group]=i;
+  const g=group.includes('.')?group:group+'.x';
+  return{t:T[i](...a).trim(),id:`${g}.${i}`};
+}
+function pbpLines(log,res,opt){
+  log=log||[];
+  const pu=log.find(e=>e.k==='pickup'),pi=pu?log.indexOf(pu):0;
+  const mids=[],post=[],ei=log.findIndex(e=>e.k==='end'); // mids: {i (log index), pr (lower tells first), line}
+  const add=(i,pr,group,...a)=>mids.push({i,pr,group,a});
+  let scheme=pu&&pu.scheme||'person',coachN=0,seam=0,beatN=0,near=0,bid=0,stall=null,huckAt=-1;
+  const nextCatch=j=>{for(let q=j+1;q<log.length;q++){const k=log[q].k;if(k==='catch')return log[q];if(k==='throw'||k==='end')return null}return null};
+  for(let j=0;j<log.length;j++){
+    const e=log[j];
+    if(e.k==='coach'){
+      const w=PBP_WHY[e.why]||'';let g;
+      if(e.what==='scheme'){g=e.v==='zone'?'coach_zone':'coach_person';scheme=e.v}
+      else if(e.what==='trap')g=e.v?'coach_trapOn':'coach_trapOff';
+      else if(e.what==='press')g=e.v>=3||e.why==='fresh legs'?'coach_press':'coach_ease';
+      else if(e.what==='poach')g=e.v>=3||/weak/.test(e.why)?'coach_poach':'coach_home';
+      else g='coach_force';
+      // start calls (logged before the pickup) tell right after it
+      add(j<pi?pi+.1+j*.01:j,{scheme:2,trap:3,press:4}[e.what]||6,g,w);coachN++;
+    }
+    else if(e.k==='throw'&&e.p&&e.to){
+      const c=nextCatch(j);
+      if(e.type==='huck'){add(j,1,'huck',e.p,e.to);huckAt=j;if(c&&c.p===e.to&&!(res&&res.kind==='goal'&&c===log.filter(q=>q.k==='catch').pop()))add(j+.5,1.5,'hauled',e.to)}
+      else if(c&&c.gain>=12)add(j,3,'gain',e.p,c.p,Math.round(c.gain));
+      else if(c&&scheme==='zone'&&(e.swing||e.brk)&&c.gain>=3&&!seam++)add(j,3.5,'seam',e.p,c.p);
+      else if(c)add(j,9,e.dump?'dump':e.swing?'swing':'pass',e.p,c.p);
+    }
+    else if(e.k==='beat'&&e.p&&beatN<2){beatN++;add(j,3.5,e.why==='trap'?'beatTrap':'beatBreak',e.p)}
+    else if(e.k==='near'&&e.p&&!near){const c=log.slice(j+1).find(q=>q.k==='catch')||log.slice(0,j).reverse().find(q=>q.k==='catch');if(c&&c.p){near++;add(j,4.5,'near',e.p,c.p)}}
+    else if(e.k==='bid'&&e.mine&&e.p&&!bid){bid++;add(j,4.5,'bid',e.p)}
+    else if(e.k==='sub'&&e.out&&e.in){
+      if(ei>=0&&j>ei)post.push([e.mine?'sub':'subT',e.out,e.in]); // hurt on the last play: told after it
+      else add(j,e.mine?1:5,e.mine?'sub':'subT',e.out,e.in);
+    }
+    else if(e.k==='stall'&&e.n>=7&&(!stall||e.n>stall.n))stall={j,n:e.n,m:e.mark};
+  }
+  if(stall&&!(res&&res.kind==='stall'))add(stall.j,5,'stall',stall.n,stall.m);
+  // the best of what happened, at most 3 of them the coach's, then back in order
+  let pick=mids.filter(m=>m.pr<9).sort((a,b)=>a.pr-b.pr||a.i-b.i),cN=0;
+  pick=pick.filter(m=>!m.group.startsWith('coach_')||++cN<=3).slice(0,7-post.length);
+  if(pick.length<2){ // a short point: fill with what led to the end
+    const routine=mids.filter(m=>m.pr>=9);
+    const lastT=[...log].reverse().find(e=>e.k==='throw'&&e.p&&e.to);
+    const fill=[];
+    if(lastT&&!pick.some(m=>m.i===log.indexOf(lastT))&&!['goal'].includes(res&&res.kind))fill.push({i:log.indexOf(lastT),group:'look',a:[lastT.p,lastT.to]});
+    fill.push({i:pi+.05,group:'set',a:[pu&&pu.scheme||'person']});
+    for(const r of routine)fill.push(r);
+    fill.push({i:pi+.06,group:'work',a:[]});
+    for(const f of fill){if(pick.length>=2)break;if(!pick.some(m=>m.i===f.i))pick.push(f)}
+  }
+  pick.sort((a,b)=>a.i-b.i);
+  const out=[];
+  if(pu)out.push(pu.pull?pbpSay('pull',pu.p):pbpSay('pick',pu.p,Math.max(1,Math.round(90-pu.x))));
+  else out.push({t:`${G.opp.team.name} has the disc.`,id:'start.x.0'});
+  for(const m of pick){const l=pbpSay(m.group,...m.a);if(m.group.startsWith('coach_'))l.c='call';out.push(l)}
+  // how it ended
+  const r=res||{},k=r.kind||'turf';let end;
+  if(k==='goal')end=pbpSay('end_goal.x',r.scorer,r.assist,G.opp.team.name);
+  else if(k==='d')end=!r.by?pbpSay('end_d.none'):r.caught&&/tip/.test(r.sub||'')?pbpSay('end_d.tip',r.by):r.caught&&!r.dive?pbpSay('end_d.pick',r.by):r.label==='SKYED!'?pbpSay('end_d.sky',r.by):r.dive||r.label==='LAYOUT D'?pbpSay('end_d.layout',r.by):pbpSay('end_d.plain',r.by);
+  else if(k==='block')end=r.by?pbpSay('end_block.hand',r.by):pbpSay('end_block.none');
+  else if(k==='drop')end=r.recv?pbpSay('end_drop.r',r.recv):pbpSay('end_drop.none');
+  else if(k==='out')end=r.recv?pbpSay('end_out.r',r.recv):r.thrower?pbpSay('end_out.t',r.thrower):pbpSay('end_out.none');
+  else if(k==='stall')end=r.by?pbpSay('end_stall.m',r.by):pbpSay('end_stall.none');
+  else end=r.thrower?pbpSay('end_turf.t',r.thrower):pbpSay('end_turf.none');
+  if(k==='turf'||!['goal','d','block','drop','out','stall'].includes(k))end.id=end.id.replace(/^end_[a-z]+/,'end_'+k);
+  end.c=k==='goal'?'bad big':'good big';out.push(end);
+  for(const q of post)out.push(pbpSay(...q));
+  if(opt&&opt.ids)return out;
+  return out.map((l,i)=>l.c?{t:l.t,c:l.c}:l.t);
+}
+// A defense point you don't run yourself: your D-line plays the whole point out of sight, the coach on the calls,
+// and the ticker tells it from what happened. Then you take the disc the other way, or receive their pull.
 function startDefense(x,fromPull,y){
   if(G.demo)return;
   G.phase='defense';G.holder=-1;
-  const yds=Math.round(x-20);
-  const T=G.opp.team;
-  const where=fromPull?`${esc(T.name)} receives your pull.`:`${esc(T.name)} picks up the disc ${yds} yards from the end zone they attack.`;
-  const zoneNote=G.wind.mph>=10?`Strong in this wind (${G.wind.mph} mph).`:`Better when the wind is up. Today: ${G.wind.mph} mph.`;
+  const score=`${G.score[0]}–${G.score[1]}`;
+  const res=simDefPoint(x,fromPull,y);
+  G.phase='defense'; // the field holds still behind the panel until the result is applied
+  const lines=pbpLines(res.log,res);
   ui.innerHTML=`<div class="screen"><div class="panel dpanel">
-    <div class="eyebrow">Defense · ${G.score[0]}–${G.score[1]}</div>
-    <h2>Call the D</h2>
-    <p class="dim">${where} Your line plays it out. Pick the look.</p>
-    <div class="choices" id="dchoices">
-      <button class="choice" data-key="1" data-s="person"><b><span class="kbd">1</span> Person D</b><span>Everyone takes a mark and grinds. Steady against any offense.</span></button>
-      <button class="choice" data-key="2" data-s="zone"><b><span class="kbd">2</span> Zone</b><span>A cup traps the thrower. ${zoneNote} Weak against good throwers.</span></button>
-    </div>
-    <div class="ticker" id="ticker" hidden></div>
+    <div class="eyebrow">Defense · ${score}</div>
+    <h2>Your D-line is on</h2>
+    <div class="ticker" id="ticker"></div>
     <div class="row end actions" id="dfoot"></div>
   </div></div>`;
-  // only the first pick counts: no double calls from a double-click or mashing 1 / 2
-  let called=false;
-  ui.querySelectorAll('.choice').forEach(b=>b.addEventListener('click',()=>{
-    if(called||G.phase!=='defense')return;called=true;
-    ui.querySelectorAll('.choice').forEach(c=>c.disabled=true);
-    SFX.click();runDefense(x,fromPull,b.dataset.s);
-  }));
-  ui.querySelector('.choice').focus();
-}
-function simDefense(startX,fromPull,scheme){
-  const oR=G.def.map(e=>e.p),mR=G.off.map(e=>e.p);
-  G.load+=7;
-  const oOff=teamOff(oR),mDef=teamDef(mR),oThr=avg(oR.map(p=>p.thr));
-  let p=.5+(oOff-mDef)*.075+(1-(startX-20)/70)*.2;
-  if(scheme==='zone')p+=(oThr-5.5)*.05-(G.wind.mph-7)*.014;
-  p=clamp(p,.12,.9);
-  p=clamp(p+.04*diffL(),.08,diffL()>=3?.96:.92); // on top of their ratings, which the difficulty already moved
-  const scored=Math.random()<p&&!sammyHolds();
-  const T=G.opp.team.name;
-  const byO=a=>wpick(a,q=>Math.pow(ovr(q),2.2));
-  const handlers=oR.filter(q=>q.pos==='H');
-  const A=byO(handlers),B=byO(oR.filter(q=>q!==A));
-  const lines=[];
-  lines.push(fromPull?`${T} catches the pull and walks it up.`:`${T} checks it in.`);
-  const mids=[`${tag(A)} swings it to ${tag(B)}.`,`Under cut. ${tag(B)} is open for 10.`,`${tag(A)} breaks the mark to ${tag(B)}.`,`Dump, swing. ${T} resets the stall.`,`${tag(B)} hits the give-go.`];
-  shuffle(mids);
-  for(let i=0;i<randi(1,2);i++)lines.push(mids[i]);
-  const res={scored,lines,dX:20,dPlayer:null};
-  if(scored){
-    const can=oR.filter(q=>endZoneHands(q,G.opp.team));
-    const scorer=byO(can.filter(q=>q.pos!=='H').concat(can)),assist=byO(oR.filter(q=>q!==scorer));
-    lines.push(pick([`${tag(assist)} hucks it deep...`,`${tag(assist)} looks up the line...`,`${tag(assist)} flips a hammer over the top...`]));
-    lines.push({t:`${tag(scorer)} in the end zone. Point ${T}.`,c:'bad big'});
-  }else{
-    const r=Math.random();
-    const myD=wpick(mR,q=>Math.pow(q.def,2)*(q.id===G.meId?1.6:1));
-    const from=byO(oR),to=byO(oR.filter(q=>q!==from));
-    res.dX=clamp(lerp(startX,20,rand(.1,.85)),20,88);
-    if(r<.55){
-      lines.push(`${tag(from)} throws to ${tag(to)}...`);
-      lines.push({t:`BLOCKED! ${pname(myD)} gets the D.`,c:'good big'});res.dPlayer=myD;
-    }else if(r<.8){
-      lines.push(`${tag(from)} puts up a huck...`);
-      lines.push({t:scheme==='zone'?'It dies in the wind. Turnover!':'Too long. It sails out the back. Turnover!',c:'good big'});
-      res.dX=20;
-    }else{
-      lines.push(`Stall 7... 8... 9...`);
-      lines.push({t:`STALLED! ${pname(myD)} on the mark.`,c:'good big'});res.dPlayer=myD;
-    }
-  }
-  return res;
-}
-function runDefense(x,fromPull,scheme){
-  const res=simDefense(x,fromPull,scheme);
-  document.getElementById('dchoices').hidden=true;
-  const tk=document.getElementById('ticker');tk.hidden=false;
-  let i=0;
+  const tk=document.getElementById('ticker');let i=0;
   const step=()=>{
-    if(i>=res.lines.length){
+    if(!tk.isConnected)return;
+    if(i>=lines.length){
       res.scored?SFX.turn():SFX.score();
       const foot=document.getElementById('dfoot');if(!foot)return;
       foot.innerHTML=`<button class="btn" data-primary>${res.scored?'Receive the pull':'Take it the other way'} <span class="kbd">Enter</span></button>`;
-      foot.querySelector('button').addEventListener('click',()=>finishDefense(res),{once:true});
-      foot.querySelector('button').focus();
-      return;
+      const b=foot.querySelector('button');
+      // once: a click and Enter in the same moment apply it one time
+      b.addEventListener('click',()=>{if(res.applied)return;ui.innerHTML='';applyDefResult(res)},{once:true});
+      b.focus();return;
     }
-    const l=res.lines[i++];const pEl=document.createElement('p');
-    if(typeof l==='string')pEl.textContent=l;else{pEl.textContent=l.t;pEl.className=l.c}
-    tk.appendChild(pEl);beep(500+i*60,.03,'square',.02);
-    later(step,i===res.lines.length?800:650);
+    const l=lines[i++],p=document.createElement('p');
+    if(typeof l==='string')p.textContent=l;else{p.textContent=l.t;p.className=l.c}
+    tk.appendChild(p);beep(500+i*60,.03,'square',.02);
+    const pn=tk.closest('.panel');if(pn&&pn.scrollHeight>pn.clientHeight)pn.scrollTop=pn.scrollHeight; // a short screen keeps the newest line in view
+    later(step,i===lines.length?800:650);
   };
   later(step,250);
-}
-function finishDefense(res){
-  ui.innerHTML='';
-  if(res.scored){G.score[1]++;G.nextReceiver=0;afterPoint()}
-  else{
-    if(res.dPlayer&&G.stats[res.dPlayer.id])G.stats[res.dPlayer.id].d++;
-    setupPossession(res.dX,rand(6,34),'YOUR DISC');
-  }
 }
 function afterPoint(){
   adaptDifficulty(G.nextReceiver===1); // nextReceiver is 1 after a point you scored
@@ -4522,8 +4595,8 @@ function boot(data){
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 window.__huck={get dset(){return G&&G.dset},tune:DTUNE,setPolicy:(p,hook)=>{G.dPolicy=p==='coach'?'coach':'manual';G.dHook=hook||null;if(p==='middle')G.dset=Object.assign({},DSET_MID)},coachD:(w,c)=>coachD(w,c),coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
-  endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
-  get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
+  endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),endPointFatigue:()=>endPointFatigue(),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
+  get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},pbpLines:(l,r,o)=>pbpLines(l,r,o),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
 </script>
 </body>
