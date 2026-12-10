@@ -744,7 +744,7 @@ function effective(b,en,boost){
 }
 function mkEnt(b,side,idx,meId){
   const mineE=side===(G.oppBall?'def':'off'); // on a defense point their line takes the offense slots
-  const p=effective(b,G.en[b.id],mineE?0:oppBoost(diffL()));
+  const p=effective(b,G.en[b.id],mineE?0:theirBoost());
   return{p,side,mine:mineE,idx,x:0,y:0,vx:0,vy:0,tx:0,ty:0,state:'stack',timer:0,hist:[],bite:0,chaseDelay:0,anim:Math.random()*4,face:1,
     speed:6+p.spd*.38,slot:0,lane:p.pos==='H'?'H':'C',isMe:!!meId&&p.id===meId};
 }
@@ -791,7 +791,7 @@ function newMatch(o){
   G.meCol={j:me.team.c1,s:me.team.c2};
   G.oppCol=colorClose(me.team.c1,opp.team.c1)?{j:'#ece6d6',s:opp.team.c1}:{j:opp.team.c1,s:opp.team.c2};
   G.savedLines=o.savedLines||null;G.cond=o.cond||1;
-  G.dset=Object.assign({},DSET_MID);
+  G.dset=Object.assign({},DSET_MID);G.dPolicy='coach';G.dHook=null;
   G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&setOf(G.career).auto;G.ringOn=!G.demo&&!!setOf(G.career).ring;G.lastLine=null;G.toasts=[];
   // the difficulty is locked in for this game (Dynamic starts from wherever it was left)
   G.diff=G.demo?null:diffFrom(setOf(G.career));
@@ -861,7 +861,7 @@ function maybeInjury(e,chance){
   const sub=bench.sort((a,b)=>sc(b)-sc(a))[0];
   G.hurt[hurtP.id]=2;G.en[hurtP.id]=Math.max(0,G.en[hurtP.id]-25);
   line[line.indexOf(hurtP)]=sub;
-  e.p=effective(sub,G.en[sub.id],mine?0:oppBoost(diffL()));e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
+  e.p=effective(sub,G.en[sub.id],mine?0:theirBoost());e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
   G.pp[sub.id]=(G.pp[sub.id]||0)+1;
   logEv('sub',{out:hurtP,in:sub,mine});
   toast(hurtP.id===G.meId?`You're shaken up. ${pname(sub)} subs in for you.`:`Injury sub (${mine?G.me.team.abbr:G.opp.team.abbr}): ${pname(sub)} in for ${pname(hurtP)}`);
@@ -877,8 +877,16 @@ function banner(text,sub,col,dur,y){if(G.demo||G.headless)return;G.banner={text,
 const stallSec=()=>G&&G.oppBall?.85:.85*(1-.05*Math.max(0,diffL()-1));
 // The difficulty on the mark's hand blocks and on drops: on your offense it makes both likelier as it rises; on a
 // defense point it works for them instead (your mark gets fewer hands on their throws, they drop fewer).
-const markBlockK=()=>G&&G.oppBall?Math.max(.55,1-.1*diffL()):1+.35*diffL();
-const dropK=()=>G&&G.oppBall?Math.max(.5,1-.12*diffL()):1+.4*diffL();
+const markBlockK=()=>G&&G.oppBall?byLevel(DTUNE.mb):1+.35*diffL();
+const dropK=()=>G&&G.oppBall?byLevel(DTUNE.dr):1+.4*diffL();
+// defense-point balance (set from harness measurements): how often your line gets its hands on their throws, by difficulty
+// Each table runs Easy, Normal, Hard, Doom, Despair (L = -1, 0, 1, 2, 3.5); Dynamic falls in between.
+const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,.9,.8,.2],dr:[1.35,1.3,.88,.76,.28],bst:[1,1,.55,.85,1]};
+const DLV=[-1,0,1,2,3.5];
+function byLevel(t){const L=clamp(diffL(),-1,3.5);let i=0;while(i<3&&L>DLV[i+1])i++;return lerp(t[i],t[i+1],(L-DLV[i])/(DLV[i+1]-DLV[i]))}
+// the difficulty's rating boost for their players: as before on your offense, set by the tables on a defense point
+const theirBoost=()=>oppBoost(diffL())*(G&&G.oppBall?byLevel(DTUNE.bst):1);
+const defDK=()=>G&&G.oppBall?byLevel(DTUNE.dk):1; // how often your line gets its hands on their throws
 function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
 // Curve: Q and E lean the next throw left or right (three states, resets after every throw). The disc
@@ -915,8 +923,15 @@ const PRESS_LOAD=[0,0,0,2,4];         // extra legs it costs your D-line, at the
 const FORCES=['fh','bh','mid'];
 const dCall=()=>G&&G.oppBall&&G.dset?G.dset:null; // your calls, only while they have the disc
 const trapZone=y=>Math.abs(y-20)>=8; // within 12 yards of a sideline
+// out of position for a moment: a swing that beats your trap, or a break throw past a mark pressing hard
+const beaten=()=>!!(G&&G.oppBall&&G.dBeat&&G.t<G.dBeat);
+const BEAT_MUL=.55,BEAT_DELAY=1.7;
 const trapped=()=>{const D=dCall();return!!(D&&D.trap&&G.anchor&&trapZone(G.anchor.y))}; // the sideline is helping your mark
-const wedgeOf=()=>dCall()?MARK_WEDGE[G.dset.press]+(trapped()?.3:0):.8;
+const wedgeOf=()=>dCall()?Math.max(MARK_WEDGE[G.dset.press],trapped()?1.1:0):.8; // the trap lets him overplay the middle, it doesn't stack on pressure
+// how much your call (pressure, the trap) changes the point-block chance; a good thrower beats a tight mark with a pivot
+// a tired line can't hold a tight mark: under 70 energy the extra from pressure fades
+const lineTired=()=>{const ids=G.myLine.map(p=>p.id),en=ids.reduce((a,id)=>a+(G.en[id]??100),0)/Math.max(1,ids.length);return clamp((70-en)/30,0,1)};
+const markCallK=thr=>{if(!dCall())return 1;const k=Math.max(PRESS_PB[G.dset.press],trapped()?1.3:0);return 1+(k-1)*clamp(1.4-(thr-6)*.2,.3,1.4)*(k>1?1-.8*lineTired():1)};
 // Zone on a defense point: the zone breaks on a throw sooner than a man defender and collapses on it, but a good
 // thrower beats it (he holds the cup, hits the seams in rhythm) and the wind makes every throw through it harder.
 const zoneWind=()=>clamp((G.wind.mph-7)*.0125,-.05,.125); // (the wind already drifts their hucks out against a zone)
@@ -949,6 +964,40 @@ function forceOS(y){
   return D.force==='fh'?1:D.force==='bh'?-1:y<20?1:-1;
 }
 // a scheme change happens on their next catch, so nobody teleports
+// The coach: makes your calls on a simulated defense point. He sets them when the point starts and looks again
+// on some of their catches (not all, so a player who watches every throw can do better).
+const COACH_LOOK=.4;
+function coachD(when,c){
+  if(!G.oppBall)return;
+  if(G.dHook){G.dHook(when,c);return} // a test policy
+  if(G.dPolicy!=='coach')return;
+  const D=G.dset,ids=G.myLine.map(p=>p.id),en=ids.reduce((s,id)=>s+(G.en[id]??100),0)/Math.max(1,ids.length);
+  const aThr=G.off.reduce((s,e)=>s+e.p.thr,0)/Math.max(1,G.off.length);
+  if(when==='start'){
+    G.dRun=0;
+    const zp=clamp(.12+Math.max(0,G.wind.mph-5)*.035+(G.rain?.08:0)+(6.5-aThr)*.1,.05,.7);
+    const sc=Math.random()<zp?'zone':'person';
+    setD('scheme',sc,sc==='zone'?(G.wind.mph>=10?'wind':G.rain?'rain':'weak throwers'):'');
+    const pq=aThr>=7.5?1:aThr<=6?3:2;
+    setD('poach',pq,pq<D.poach?'strong throwers':'weak throwers');
+    setD('press',en<60?1:en>=80?3:2,en<60?'tired':en>=80?'fresh legs':'');
+    setD('trap',!!(c&&trapZone(c.y)),c&&trapZone(c.y)?'pinned':'');
+    return;
+  }
+  // a catch: how is it going?
+  const g=c?c.gain:0;
+  G.dRun=g>=10?(G.dRun||0)+1:0;
+  if(Math.random()>COACH_LOOK)return;
+  if(D.scheme==='zone'&&g>=10)setD('scheme','person','zone beaten');
+  else if(D.scheme==='person'&&G.dRun>=2)setD('scheme','zone','cutters open');
+  const y=G.anchor.y;
+  if(!D.trap&&(y<8||y>32))setD('trap',true,'pinned');
+  else if(D.trap&&!trapZone(y))setD('trap',false,'middle');
+  if(en<60&&D.press>1)setD('press',1,'tired');
+  // who has it now: sag off a weak thrower to clog his lanes, stay home on a strong one
+  const h=G.holder>=0?G.off[G.holder]:null;
+  if(h&&D.scheme==='person'){const pq=h.p.thr<=5.5?3:h.p.thr>=8?1:2;if(pq!==D.poach)setD('poach',pq,pq<D.poach?'strong thrower':'weak thrower')}
+}
 function switchScheme(sc){
   G.dScheme=sc;G.style=sc==='zone'?'zoneO':'vert';
   styleRoles(STYLE_HANDLERS[G.style]);styleOrder();
@@ -1345,7 +1394,7 @@ function updateDef(d,dt,ph){
   else if(d.state==='chase'){d.chaseDelay-=dt;
     // race to the spot just ahead of where his man meets the disc: in front, he takes it; beaten, the man's body is in the way
     if(o.state==='chase'&&!d.help){const f=G.flight,[ux,uy]=f?dirAt(f,f.T*.85):[0,0];d.tx=o.tx-ux;d.ty=o.ty-uy}if(d.chaseDelay<=0)steer(d,d.tx,d.ty,1.08,dt,55,9);else defSteer(d,o,dt,1)}
-  else defSteer(d,o,dt,1);
+  else defSteer(d,o,dt,beaten()?BEAT_MUL:1);
 }
 // Stack discipline, every style: there is always a cut on. The next cutter starts his jab as the one
 // ahead finishes his cut (now and then two go close together), and if nobody is cutting, someone goes
@@ -1850,7 +1899,7 @@ function openness(e){
   // everyone else keeps moving with the man he guards
   const others=G.def.filter(q=>q!==od).map(q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy,p:q.p,speed:q.speed,mark:q.idx===G.holder,
     pursue:G.dScheme==='zone'&&q.idx!==G.holder&&dist(q.x,q.y,ax,ay)<=zoneHelpR(h.p.thr)}));
-  let delay=clamp(.24-od.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(h.p.thr):1);const zk=zoneDK(h.p.thr);
+  let delay=clamp(.24-od.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(h.p.thr):1);const zk=zoneDK(h.p.thr);if(beaten())delay*=BEAT_DELAY;
   const dt=1/60,end=T+(huck?.28:.36);
   for(f.t=dt;f.t<=end;f.t+=dt){
     const m=meetPoint(r,f);r.tx=m[0];r.ty=m[1];
@@ -1933,7 +1982,7 @@ function throwDisc(type,ax,ay,ai){
   }
   // straight through the wedge: full hand-block chance. Bent around it: much lower. Released into it: full.
   if((relIn||straightIn)&&G.markerSet&&d>3){
-    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK()*(dCall()?PRESS_PB[G.dset.press]*(trapped()?1.3:1)*zoneMarkK(thr,tx-h.x):1);
+    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK()*(dCall()?markCallK(thr)*zoneMarkK(thr,tx-h.x):1);
     if(Math.random()<pb){
       G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=1.2;
       defPlay({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h},1.2,false,Math.cos(ang),Math.sin(ang));
@@ -1941,7 +1990,7 @@ function throwDisc(type,ax,ay,ai){
     }
   }
   const L=Math.hypot(tx-h.x,ty-h.y)||1;
-  G.flight={type,fx:h.x,fy:h.y,tx,ty,t:0,T,dist:L,ux:(tx-h.x)/L,uy:(ty-h.y)/L,apex:arcOf(type,L),touched:new Set(),thrower,bend};
+  G.flight={type,brk:!!(G.markerSet&&(relIn||straightIn)),fx:h.x,fy:h.y,tx,ty,t:0,T,dist:L,ux:(tx-h.x)/L,uy:(ty-h.y)/L,apex:arcOf(type,L),touched:new Set(),thrower,bend};
   G.holder=-1;G.phase='flight';
   h.state='clear';h.timer=1;h.stay=[h.x,h.y]; // he follows through where he is until someone catches it
   const rcv=chooseReceiver(tx,ty,thrower,T);
@@ -1950,7 +1999,8 @@ function throwDisc(type,ax,ay,ai){
     const m=meetPoint(rcv,G.flight),mx=m[0],my=m[1];
     rcv.state='chase';rcv.tx=mx;rcv.ty=my;rcv.toe=!!m[2]; // meetPoint keeps it inbounds
     // zone defenders face the thrower instead of their man, so they break on a throw sooner
-    const dd=G.def[rcv.idx];dd.state='chase';dd.tx=mx;dd.ty=my;dd.chaseDelay=clamp(.24-dd.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(thr):1);
+    const dd=G.def[rcv.idx];dd.state='chase';dd.tx=mx;dd.ty=my;dd.chaseDelay=clamp(.24-dd.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(thr):1)*(beaten()?BEAT_DELAY:1);
+    const PQ=dCall();if(PQ&&PQ.poach>=3&&G.dScheme!=='zone'&&dist(dd.x,dd.y,rcv.x,rcv.y)>5)dd.chaseDelay+=.25*(PQ.poach-2); // he was poaching, eyes on the thrower: the shot behind him
   }
   // a poacher near the path jumps the lane (a flat throw; the deeper he's sagged, the more ground he covers)
   const PD=dCall();
@@ -1964,7 +2014,8 @@ function throwDisc(type,ax,ay,ai){
   if(type==='huck'){
     let help=null,hd=20;
     for(const dd of G.def){if(dd.state==='chase'||dd.idx===thrower)continue;const q=dist(dd.x,dd.y,tx,ty);if(q<hd){hd=q;help=dd}}
-    if(help){help.state='chase';help.help=true;help.tx=tx;help.ty=ty;help.chaseDelay=.5}
+    const HP=dCall(),late=HP&&HP.poach>2&&G.dScheme!=='zone'?.3*(HP.poach-2):0; // poaching hard, the help is watching the lanes
+    if(help){help.state='chase';help.help=true;help.tx=tx;help.ty=ty;help.chaseDelay=.5+late}
   }
   if(G.dScheme==='zone'){const zr=zoneHelpR(thr);for(const dd of G.def){
     if(dd.state==='chase'||dd.idx===thrower||dist(dd.x,dd.y,tx,ty)>zr)continue;
@@ -2059,14 +2110,14 @@ function updateFlight(dt){
   if(c.e.side==='def'){
     // he got to it first, so he's in front of the throw: usually a D
     const own=c.e.idx===f.rcv,RE=f.ring?ringResult(f):null;
-    const pD=(RE?RE.miss?1.3:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):c.e.jumpF===f?clamp(.6+(c.e.p.def-thrP.thr)*.03,.4,.8):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6))*zoneDK(thrP.thr);
+    const pD=(RE?RE.miss?1.3:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):c.e.jumpF===f?clamp(.6+(c.e.p.def-thrP.thr)*.05,.3,.8):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6))*zoneDK(thrP.thr)*defDK();
     if(Math.random()<pD){defPlay({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f},z,c.dive);if(c.dive)maybeInjury(c.e,.05)}
     else{faceTo(c.e,G.off[f.thrower].x);if(c.dive)act(c.e,'layout',{dir:diveDir(c.e,x)});else act(c.e,'block')} // he gets there but can't get a hand on it
   }else{
     const huck=f.type==='huck';
     let{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
     const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d+(RE.miss?RING_MISS_D:0),.02,.97);
-    pD*=zoneDK(thrP.thr);
+    pD*=zoneDK(thrP.thr)*defDK();
     if(by&&Math.random()<pD){
       const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
       faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');
@@ -2266,6 +2317,11 @@ function doCatch(e,f,label){
   G.holder=e.idx;e.state='holder';e.vx*=.35;e.vy*=.35;
   G.anchor={x:e.x,y:e.y};
   G.phase='live';G.settle=.28;G.stallT=0;G.markerSet=false;G.resetCut=false;G.ditch=-1;G.fake=0;
+  if(dCall()&&!f.tip){const D=G.dset;let beat=0,why='';
+    if(D.trap&&trapZone(f.fy)&&!trapZone(e.y)){beat=2.2;why='trap'} // swung back to the middle: everyone was shaded to the line
+    else if(f.brk&&D.press>=3){beat=.8*(D.press-2)*(1+lineTired());why='break'} // the tight mark got broken and the force side was overplayed
+    if(beat){G.dBeat=G.t+beat;logEv('beat',{why,p:e.p.base})}}
+  if(G.oppBall)coachD('catch',{gain:e.x-(f.fx??e.x)});
   if(dCall()&&G.dset.scheme!==G.dScheme)switchScheme(G.dset.scheme);
   computeForce(f.px!=null&&dist(e.x,e.y,f.px,f.py)<6?f.nos:0);assignSlots();
   // cuts still headed somewhere useful for the new thrower carry on (the continuation); the rest clear out
@@ -2279,7 +2335,7 @@ function doCatch(e,f,label){
   // give-and-go: after a short swing or dump the thrower sometimes takes off up the live side for the return
   if(thrEnt!==e&&thrEnt.lane==='H'&&dist(e.x,e.y,f.fx,f.fy)<18&&e.x-f.fx<9&&Math.random()<.35)giveGo(thrEnt);
   for(const d of G.def)d.state=d.idx===e.idx?'mark':'guard';
-  if(G.oppBall)G.demoTimer=Math.max(G.demoTimer,rand(1.2,2.4)); // their new thrower squares up and looks before he throws
+  if(G.oppBall)G.demoTimer=Math.max(G.demoTimer,beaten()?rand(.25,.5):rand(1.2,2.4)); // their new thrower squares up and looks before he throws (or attacks the open field at once)
 }
 function goal(e,thrEnt,toe){
   G.holder=e.idx;e.state='holder';G.flight=null;
@@ -2392,7 +2448,7 @@ function theirThrow(){
   const h=G.off[G.holder];if(!h)return;
   const thr=h.p.thr,st=stallNum(),press=G.dset?G.dset.press:2;
   const read=clamp(.5+(thr-5)*.08+.08*diffL(),.15,1);
-  const pbBase=clamp(.5-thr*.035,.1,.5);
+  const pbBase=clamp(.5-thr*.035,.1,.5),markK=markBlockK()*markCallK(thr);
   const opts=[];
   for(const e of G.off){
     if(e.idx===G.holder||e.state==='chase')continue;
@@ -2402,8 +2458,8 @@ function theirThrow(){
     const inWedge=G.markerSet&&Math.abs(angDiff(Math.atan2(ay-h.y,ax-h.x),G.markAng))<wedgeOf();
     const gain=ax-h.x,dy=ay-h.y;
     opts.push({e,ax,ay,huck,inWedge,kind:huck?'huck':gain<-1.5?'dump':Math.abs(gain)<=4&&Math.abs(dy)>=6?'swing':'up',
-      dv:spotVal(ax,ay)-spotVal(h.x,h.y),o:1-(1-clamp(openCached(e)+(Math.random()-.5)*(1-read)*.3,0,1))*(1-(huck?0:laneThreat(h,ax,ay,e)*clamp((read-.5)*1.4,0,1))), // a good reader sees the poacher; a weak one throws into him
-      block:inWedge?pbBase*(G.fake>0?.2:1)*(huck?1.2:1)*zoneMarkK(thr,gain):0});
+      dv:spotVal(ax,ay)-spotVal(h.x,h.y),o:1-(1-clamp(openCached(e)+(Math.random()-.5)*(1-read)*.3,0,1))*(1-(huck?0:laneThreat(h,ax,ay,e)*clamp((read-.5)*2.2,0,1))), // a good reader sees the poacher; a weak one throws into him
+      block:inWedge?pbBase*(G.fake>0?.2:1)*(huck?1.2:1)*zoneMarkK(thr,gain)*lerp(1,markK,read):0}); // a good reader knows how tight the mark is
   }
   const c=throwChoice(opts,st,read,G.markerSet&&G.fakeCd<=0&&G.fake<=0&&Math.random()<FAKE_PROB[press]);
   if(c.act==='fake'){pivotFake();logEv('fake',{p:h.p.base});G.demoTimer=rand(.12,.22);return}
@@ -2514,12 +2570,14 @@ function camFor(x,air){return clamp(x-(air?30:touchUI?20:16),touchUI?-12:-4,FL+4
 // as every offense does, so a spot x yards along the field from your end is 110-x from theirs.
 function beginDefPoint(x,fromPull,y){
   if(!G.oppBall)G.theirScheme=G.dScheme; // their call for the point, kept for when you get it back
-  G.oppBall=true;G.defRes=null;G.after=null;G.defT0=G.t;
+  G.oppBall=true;G.defRes=null;G.after=null;G.defT0=G.t;G.dBeat=0;
   buildEnts();
+  G.evLog=[];
+  const py=fromPull?rand(8,32):clamp(y??20,2,38);
+  coachD('start',{y:py});
   G.dScheme=(G.dset&&G.dset.scheme)||'person';
   G.demoTimer=rand(.6,1.2);
-  G.evLog=[];
-  setupPossession(FL-x,fromPull?rand(8,32):clamp(y??20,2,38),fromPull?`${G.opp.team.abbr} RECEIVE`:`${G.opp.team.abbr} BALL`);
+  setupPossession(FL-x,py,fromPull?`${G.opp.team.abbr} RECEIVE`:`${G.opp.team.abbr} BALL`);
   const h=G.off[G.holder];logEv('pickup',{p:h.p.base,x:h.x,y:h.y,pull:!!fromPull});
 }
 // their possession is over (a goal, or you got it back); the result is put on the board by applyDefResult
@@ -4463,7 +4521,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get dset(){return G&&G.dset},coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
+window.__huck={get dset(){return G&&G.dset},tune:DTUNE,setPolicy:(p,hook)=>{G.dPolicy=p==='coach'?'coach':'manual';G.dHook=hook||null;if(p==='middle')G.dset=Object.assign({},DSET_MID)},coachD:(w,c)=>coachD(w,c),coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
   endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
   get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
