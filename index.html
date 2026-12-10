@@ -910,7 +910,7 @@ const markBlockK=()=>G&&G.oppBall?byLevel(DTUNE.mb):1+.35*diffL();
 const dropK=()=>G&&G.oppBall?byLevel(DTUNE.dr):1+.4*diffL();
 // defense-point balance (set from harness measurements): how often your line gets its hands on their throws, by difficulty
 // Each table runs Easy, Normal, Hard, Doom, Despair (L = -1, 0, 1, 2, 3.5); Dynamic falls in between.
-const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],ob:[0,-.65,-1.05,-1.4,.3],
+const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],ob:[0,-.45,-1.05,-1.1,.3],
   // their thrower: what a turnover costs in yards (a lot: it's the point), how much yards past kn count (flat, huck),
   // a swing's and a dump's fresh look, how choosy he is early in the count, and how long he looks after a catch
   to:80,hf:.3,fl:.15,kn:6,sw:1.5,dmp:2,wt:2,hd:[.5,1]};
