@@ -362,7 +362,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 48 · Dec 10';
+const VERSION='Version 48.1 · Dec 10';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -608,7 +608,7 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k===' '&&ringLive()&&!ui.firstElementChild){e.preventDefault();ringPress();return}
   if(k===' '&&G&&!G.demo&&!G.oppBall&&!G.paused&&!ui.firstElementChild){e.preventDefault();pivotFake();return}
-  if(G&&G.advPt&&G.oppBall&&!G.paused&&!ui.firstElementChild){
+  if(G&&G.advPt&&G.oppBall&&!G.paused&&!ui.firstElementChild&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ // browser shortcuts stay the browser's
     const a=k==='1'?['scheme','person']:k==='2'?['scheme','zone']:k==='f'?['force']:k==='r'?['trap']:k==='['?['poach',-1]:k===']'?['poach',1]:k==='-'?['press',-1]:k==='='||k==='+'?['press',1]:null;
     if(a){e.preventDefault();dctlDo(a[0],a[1]);return}
   }
@@ -2402,7 +2402,7 @@ function turnover(o){
     const by=o.by&&mine(o.by)?(o.byP||o.by.p.base):null;
     const thrE=o.thrower||(o.f&&G.off[o.f.thrower]);
     defEnd({scored:false,kind:o.kind,by,scorer:null,assist:null,x:clamp(FL-x,20,90),y:clamp(o.y,.5,39.5),
-      label:o.label,dive:!!o.dive,caught:!!o.caught,thrower:thrE?thrE.p.base:null,recv:o.recv?o.recv.p.base:null,ex:x,ey:o.y});
+      label:o.label,sub:o.sub||'',dive:!!o.dive,caught:!!o.caught,thrower:thrE?thrE.p.base:null,recv:o.recv?o.recv.p.base:null,ex:x,ey:o.y});
     return;
   }
   G.after=G.demo?()=>setupPossession(rand(22,40),rand(8,32),''):()=>startDefense(clamp(x,20,90),false,o.y);
@@ -2627,7 +2627,10 @@ function applyDefResult(res){
   G.load+=7;G.myLoad=(G.myLoad||0)+(G.dset?PRESS_LOAD[G.dset.press]:0); // pressure costs your legs only
   G.oppBall=false;
   if(G.theirScheme)G.dScheme=G.theirScheme;
-  if(res.scored){G.score[1]++;G.nextReceiver=0;afterPoint();return}
+  if(res.scored){ // the sides are yours again: your line back in your slots, everyone where he stands
+    const at={};for(const e of G.off.concat(G.def))at[e.p.id]=e;
+    buildEnts();for(const e of G.off.concat(G.def)){const o=at[e.p.id];if(o){e.x=o.x;e.y=o.y;e.face=o.face}}
+    G.score[1]++;G.nextReceiver=0;afterPoint();return}
   if(res.by&&G.stats[res.by.id])G.stats[res.by.id].d++;
   buildEnts();
   setupPossession(res.x,res.y,'YOUR DISC');
@@ -2838,6 +2841,8 @@ function dctlDo(k,arg){
   beep(440,.03,'square',.02);syncDctl();
 }
 dctl.addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)dctlDo(b.dataset.d,+b.dataset.step||0)});
+// a mouse click doesn't leave a row button focused, so a later Space or Enter can't press it again (Tab still reaches them)
+dctl.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
 function afterPoint(){
   adaptDifficulty(G.nextReceiver===1); // nextReceiver is 1 after a point you scored
   endPointFatigue();
