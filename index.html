@@ -263,6 +263,22 @@ html.touch #ui input:not([type=checkbox]){font-size:16px}
 .pcurve{display:flex;gap:8px}
 .pcurve .pb{flex:1;padding:0}
 #pad.def .pcol{display:none}
+/* advanced defense: the calls, one row along the bottom of the field */
+#dctl{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;align-items:stretch;pointer-events:none;touch-action:manipulation;z-index:1}
+#dctl[hidden]{display:none}
+#dctl .pb{position:relative;pointer-events:auto;display:flex;align-items:center;gap:calc(var(--u)*8)}
+#dctl .pb .kbd{font-size:.75em}
+#dctl .pb[aria-pressed=true]{background:var(--sunset);color:var(--ink);box-shadow:inset 0 0 0 2px var(--sunset-deep)}
+#dctl .dstep{display:flex;align-items:stretch}
+#dctl .dstep .pb{padding:0;width:max(44px,calc(var(--u)*44));justify-content:center;font-size:max(16px,calc(var(--u)*20))}
+#dctl .dlab{pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:calc(var(--u)*5);padding:0 calc(var(--u)*8);
+  font-family:var(--font-display);font-weight:700;font-size:max(10px,calc(var(--u)*11));letter-spacing:.06em;color:var(--chalk);background:rgba(11,18,26,.85);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+#dctl .pips{display:flex;gap:calc(var(--u)*4)}
+#dctl .pips i{width:max(6px,calc(var(--u)*9));height:max(6px,calc(var(--u)*9));background:rgba(122,149,176,.35)}
+#dctl .pips i.on{background:var(--gold)}
+html.touch #dctl .pb{padding:0 10px}
+html.phone #dctl{left:6px;bottom:6px;gap:4px}
+html.phone #dctl .dlab{padding:0 6px}
 #turn{display:none}
 @media (orientation:portrait){html.phone #turn{display:flex;position:fixed;inset:0;z-index:20;background:var(--night);align-items:center;justify-content:center;text-align:center;padding:24px}}
 #turn .t{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:300px}
@@ -350,6 +366,13 @@ html.touch #ui textarea{font-size:16px}
       <div class="pcurve"><button class="pb" id="tcl" aria-label="Curve left">&lt;</button><button class="pb" id="tcr" aria-label="Curve right">&gt;</button></div>
       <button class="pb" id="tfake">FAKE</button>
     </div>
+  </div>
+  <div id="dctl" hidden role="toolbar" aria-label="Defense calls">
+    <button class="pb" data-d="scheme" aria-pressed="false" aria-label="Zone defense"><span class="v">PERSON</span><span class="kbd">1 2</span></button>
+    <button class="pb" data-d="force" aria-label="Force"><span class="v">FORCE FH</span><span class="kbd">F</span></button>
+    <button class="pb" data-d="trap" aria-pressed="false" aria-label="Sideline trap"><span class="v">TRAP</span><span class="kbd">R</span></button>
+    <span class="dstep"><button class="pb" data-d="poach" data-step="-1" aria-label="Less poach">&minus;</button><span class="dlab">POACH<span class="pips" id="dpoach"><i></i><i></i><i></i><i></i><i></i></span></span><button class="pb" data-d="poach" data-step="1" aria-label="More poach">+</button></span>
+    <span class="dstep"><button class="pb" data-d="press" data-step="-1" aria-label="Less pressure">&minus;</button><span class="dlab">PRESSURE<span class="pips" id="dpress"><i></i><i></i><i></i><i></i><i></i></span></span><button class="pb" data-d="press" data-step="1" aria-label="More pressure">+</button></span>
   </div>
   <div id="ui"></div>
 </div></div>
@@ -526,16 +549,16 @@ const DIFFS={
   despair:{name:'Edward’s Despair',L:3.5,note:'Borderline impossible. Their players are close to maxed out, the mark is on everything, the stall count is quick, your throws wobble, drops are common, and their drives almost never fail. To win you have to score nearly every point you receive and steal one more.'},
   dynamic:{name:'Dynamic',note:'Starts at Normal and moves after every point: win points and it gets tougher, lose them and it eases off, settling where you win a few more points than you lose. It remembers where you left off, game to game.'},
 };
-const SET={diff:'normal',dyn:0,muted:false,ring:false};
-try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted;SET.ring=!!v.ring}catch(e){}
+const SET={diff:'normal',dyn:0,muted:false,ring:false,advD:false};
+try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');if(DIFFS[v.diff])SET.diff=v.diff;SET.dyn=clamp(+v.dyn||0,-DYN_MAX,DYN_MAX);SET.muted=!!v.muted;SET.ring=!!v.ring;SET.advD=!!v.advD}catch(e){}
 muted=SET.muted;
 function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(SET))}catch(e){}}
 // Settings are per save: a head coach program keeps its own difficulty, Dynamic level and coach-called lines
 // (CAR.set, carried in its save and its save code). SET and AUTO_LINES are what quick games use. Sound belongs
 // to the device.
 function setOf(career){
-  if(!(career&&CAR&&CAR.mode==='coach'))return{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES,ring:SET.ring};
-  return CAR.set||(CAR.set={diff:'normal',dyn:0,auto:false,ring:false});
+  if(!(career&&CAR&&CAR.mode==='coach'))return{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES,ring:SET.ring,advD:!!SET.advD};
+  return CAR.set||(CAR.set={diff:'normal',dyn:0,auto:false,ring:false,advD:false});
 }
 function storeSet(career,k,v){
   if(career&&CAR&&CAR.mode==='coach'){setOf(true)[k]=v;saveProgram();return}
@@ -610,6 +633,10 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k===' '&&ringLive()&&!ui.firstElementChild){e.preventDefault();ringPress();return}
   if(k===' '&&G&&!G.demo&&!G.oppBall&&!G.paused&&!ui.firstElementChild){e.preventDefault();pivotFake();return}
+  if(G&&G.advPt&&G.oppBall&&!G.paused&&!ui.firstElementChild){
+    const a=k==='1'?['scheme','person']:k==='2'?['scheme','zone']:k==='f'?['force']:k==='r'?['trap']:k==='['?['poach',-1]:k===']'?['poach',1]:k==='-'?['press',-1]:k==='='||k==='+'?['press',1]:null;
+    if(a){e.preventDefault();dctlDo(a[0],a[1]);return}
+  }
   if(k==='t'){callTimeout();return}
   if((k==='q'||k==='e')&&G&&!G.demo&&!G.oppBall&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
     const want=k==='q'?-1:1;G.lean=G.lean===want?0:want;beep(G.lean?520:380,.04,'square',.02);return}
@@ -723,8 +750,8 @@ padBtn('tfake',()=>{if(canAim())pivotFake()});
 // the buttons show while you play on a touch screen, lit for whatever the next throw is set to
 function updatePad(){
   const show=!!(touchUI&&G&&!G.demo&&!G.paused&&G.phase!=='over'&&G.phase!=='idle'&&!ui.firstElementChild);
-  const off=show&&['live','ready','flight'].includes(G.phase),can=show&&G.phase==='live'&&G.holder>=0;
-  const key=show?`1${+off}${+can}${+!!G.huckArm}${G.lean||0}${G.timeouts}`:'0';
+  const off=show&&!G.oppBall&&['live','ready','flight'].includes(G.phase),can=off&&G.phase==='live'&&G.holder>=0;
+  const key=show?`1${+off}${+can}${+!!G.huckArm}${G.lean||0}${G.timeouts}${+!!G.oppBall}`:'0';
   if(key===padKey)return;padKey=key;
   pad.hidden=!show;if(!show)return;
   pad.classList.toggle('def',!off);
@@ -732,7 +759,7 @@ function updatePad(){
   document.getElementById('thuck').classList.toggle('on',!!G.huckArm);
   document.getElementById('tcl').classList.toggle('on',G.lean===-1);
   document.getElementById('tcr').classList.toggle('on',G.lean===1);
-  const tb=document.getElementById('ttime');tb.innerHTML=`TIMEOUT <b>x${G.timeouts}</b>`;tb.classList.toggle('dim',!can||G.timeouts<=0);
+  const tb=document.getElementById('ttime');tb.innerHTML=`TIMEOUT <b>x${G.timeouts}</b>`;tb.classList.toggle('dim',!can||G.timeouts<=0);tb.hidden=!!G.oppBall;
 }
 
 // ---------------------------------------------------------------- match state
@@ -1111,6 +1138,7 @@ function startPoint(kind){
 }
 function callTimeout(){
   if(!G||G.demo||G.paused||G.phase!=='live'||G.holder<0||ui.firstElementChild)return;
+  if(G.oppBall){toast('No timeouts while they have the disc');return}
   if(G.timeouts<=0){toast('No timeouts left');return}
   G.timeouts--;G.paused=true;SFX.whistle();
   for(const p of G.myLine)G.en[p.id]=Math.min(100,G.en[p.id]+10);
@@ -2383,9 +2411,9 @@ function goal(e,thrEnt,toe){
 }
 function turnover(o){
   const subs={d:o.by?`${pname(o.byP||o.by.p)} gets the block`:'',block:o.by?`Point-block by ${tag(o.by.p)}`:'',drop:o.recv?`${o.recv.p.last} drops it`:'',turf:'Throwaway',out:'Out of bounds',stall:o.by?`Stall ten. ${o.by.p.last} on the mark`:'Stall ten'};
-  SFX.turn();G.lastTO=o.label;G.toCount=(G.toCount||0)+1;
+  G.oppBall?SFX.score():SFX.turn();G.lastTO=o.label;G.toCount=(G.toCount||0)+1;
   const z0=G.disc.z||0;
-  banner(o.label,o.sub||subs[o.kind]||'',PAL.red,1.4);
+  banner(o.label,o.sub||subs[o.kind]||'',G.oppBall?PAL.gold:PAL.red,1.4); // their turnover is your D
   if(!G.demo&&!G.oppBall){
     const st=G.stats;
     if(o.kind==='drop'&&o.recv)st[o.recv.p.id].to++;
@@ -2621,7 +2649,7 @@ function simDefPoint(x,fromPull,y){
 }
 function applyDefResult(res){
   if(!res||res.applied)return;
-  res.applied=true;G.after=null;G.defRes=null;G.evLog=null;
+  res.applied=true;G.after=null;G.defRes=null;G.evLog=null;G.advPt=false;
   G.load+=7;G.myLoad=(G.myLoad||0)+(G.dset?PRESS_LOAD[G.dset.press]:0); // pressure costs your legs only
   G.oppBall=false;
   if(G.theirScheme)G.dScheme=G.theirScheme;
@@ -2768,6 +2796,8 @@ function pbpLines(log,res,opt){
 // and the ticker tells it from what happened. Then you take the disc the other way, or receive their pull.
 function startDefense(x,fromPull,y){
   if(G.demo)return;
+  if(setOf(G.career).advD){startAdvDefense(x,fromPull,y);return}
+  G.dPolicy='coach';
   G.phase='defense';G.holder=-1;
   const score=`${G.score[0]}–${G.score[1]}`;
   const res=simDefPoint(x,fromPull,y);
@@ -2799,6 +2829,41 @@ function startDefense(x,fromPull,y){
   };
   later(step,250);
 }
+// Advanced defense: their possession plays out on the field at 1.5x, and you make the calls live from the row along
+// the bottom. The coach stays off and your calls carry from point to point. When their possession ends, the dead
+// time plays, then the result goes on the board (applyDefResult) and the row goes away.
+function startAdvDefense(x,fromPull,y){
+  G.dPolicy='manual';G.advPt=true;ui.innerHTML='';
+  beginDefPoint(x,fromPull,y);
+  syncDctl();
+}
+const advSpeed=()=>G&&G.advPt&&G.oppBall&&!G.headless&&G.phase!=='over'?1.5:1;
+const dctl=document.getElementById('dctl');
+let dctlKey='';
+function syncDctl(){
+  const show=!!(G&&G.advPt&&G.oppBall&&!G.demo&&!G.paused&&G.phase!=='over'&&!ui.firstElementChild);
+  const D=G&&G.dset||DSET_MID,key=show?`1${D.scheme}${D.force}${+D.trap}${D.poach}${D.press}`:'0';
+  if(key===dctlKey)return;dctlKey=key;
+  dctl.hidden=!show;if(!show)return;
+  // a phone's frame can run a few pixels past the bottom of the screen: keep the row on it
+  const fr=document.getElementById('frame').getBoundingClientRect();dctl.style.bottom=(PHONE?6:8)+Math.max(0,Math.round(fr.bottom-innerHeight))+'px';
+  const b=k=>dctl.querySelector(`[data-d=${k}]`);
+  b('scheme').querySelector('.v').textContent=D.scheme==='zone'?'ZONE':'PERSON';b('scheme').setAttribute('aria-pressed',String(D.scheme==='zone'));
+  b('force').querySelector('.v').textContent=`FORCE ${{fh:'FH',bh:'BH',mid:'MID'}[D.force]}`;b('force').setAttribute('aria-label',`Force: ${{fh:'forehand',bh:'backhand',mid:'middle'}[D.force]}`);
+  b('trap').setAttribute('aria-pressed',String(!!D.trap));
+  for(const k of['poach','press'])document.querySelectorAll(`#d${k} i`).forEach((el,i)=>el.classList.toggle('on',i<=D[k])); // level 0-4: one to five pips lit
+}
+// your calls: the scheme switches on their next catch (nobody teleports), the rest at once
+function dctlDo(k,arg){
+  if(!G||!G.advPt||!G.oppBall||G.paused||G.phase==='over')return;
+  const D=G.dset;
+  if(k==='scheme')setD('scheme',arg||(D.scheme==='zone'?'person':'zone'));
+  else if(k==='force')setD('force',FORCES[(FORCES.indexOf(D.force)+1)%FORCES.length]);
+  else if(k==='trap')setD('trap',!D.trap);
+  else setD(k,D[k]+(arg||0));
+  beep(440,.03,'square',.02);syncDctl();
+}
+dctl.addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)dctlDo(b.dataset.d,+b.dataset.step||0)});
 function afterPoint(){
   adaptDifficulty(G.nextReceiver===1); // nextReceiver is 1 after a point you scored
   endPointFatigue();
@@ -2835,12 +2900,15 @@ function togglePause(){
     <button class="btn" data-primary id="resume">Resume <span class="kbd">Esc</span></button>
     <button class="btn alt" id="pauto">Coach calls lines: ${G.autoLines?'On':'Off'}</button>
     <button class="btn alt" id="pring">Catch ring: ${G.ringOn?'On':'Off'}</button>
+    <button class="btn alt" id="padv">Advanced defense: ${setOf(G.career).advD?'On':'Off'}</button>
     <button class="btn alt" id="psnd">Sound: ${muted?'Off':'On'}</button>
     <button class="btn alt" id="phow">How to play</button>
     <button class="btn alt" id="pquit">${G.career?'Forfeit this game':'Quit to title'}</button></div></div>`;
   document.getElementById('resume').addEventListener('click',togglePause);
   document.getElementById('pauto').addEventListener('click',e=>{G.autoLines=!G.autoLines;storeSet(G.career,'auto',G.autoLines);e.currentTarget.textContent=`Coach calls lines: ${G.autoLines?'On':'Off'}`});
   document.getElementById('pring').addEventListener('click',e=>{G.ringOn=!G.ringOn;storeSet(G.career,'ring',G.ringOn);e.currentTarget.textContent=`Catch ring: ${G.ringOn?'On':'Off'}`});
+  // from the next defense point on; a point already on the field plays out the way it started
+  document.getElementById('padv').addEventListener('click',e=>{const v=!setOf(G.career).advD;storeSet(G.career,'advD',v);e.currentTarget.textContent=`Advanced defense: ${v?'On':'Off'}`});
   document.getElementById('psnd').addEventListener('click',e=>{muted=!muted;SET.muted=muted;saveSettings();e.currentTarget.textContent=`Sound: ${muted?'Off':'On'}`});
   document.getElementById('phow').addEventListener('click',()=>showHow(()=>{G.paused=false;togglePause()}));
   document.getElementById('pquit').addEventListener('click',()=>{
@@ -3016,8 +3084,9 @@ function drawField(){
   for(const cx of[0,20,90,FL])for(const cy of[0,FW]){const X=sx(cx),Y=sy(cy);rect(X-4,Y-1,9,3,PAL.cone);rect(X-3,Y-5,7,4,PAL.cone);rect(X-2,Y-9,5,4,PAL.cone);rect(X-1,Y-11,3,2,'#ffd2a8')}
   // end zone lettering
   ctx.globalAlpha=.16;
-  text(G.me.team.abbr,sx(10),sy(22),40,PAL.chalk,'center',false);
-  text(G.opp.team.abbr,sx(100),sy(22),40,PAL.chalk,'center',false);
+  // on a defense point their team attacks the far end zone, which is yours
+  text((G.oppBall?G.opp:G.me).team.abbr,sx(10),sy(22),40,PAL.chalk,'center',false);
+  text((G.oppBall?G.me:G.opp).team.abbr,sx(100),sy(22),40,PAL.chalk,'center',false);
   ctx.globalAlpha=1;
 }
 
@@ -3467,25 +3536,27 @@ function drawHUD(){
     rect(ex-3,ey-3,6,6,PAL.sea);
   });
   // who has it: a name card in the bottom-right corner
-  if(G.holder>=0&&(G.phase==='live'||G.phase==='ready'))hud(W-10,H-26,0,touchUI?16:0,()=>{
-    const h=G.off[G.holder],b=h.p.base||h.p,x0=W-222,y0=H-74;
+  const rowUp=!dctl.hidden,rowLift=rowUp?pxToCanvas(dctl.getBoundingClientRect().height+12):0; // clear of the defense calls
+  if(G.holder>=0&&(G.phase==='live'||G.phase==='ready'))hud(W-10,H-26,0,(touchUI?16:0)-rowLift,()=>{
+    const h=G.off[G.holder],b=h.p.base||h.p,x0=W-222,y0=H-74,col=G.oppBall?G.oppCol:G.meCol; // their thrower on a defense point
     rect(x0-2,y0-2,214,50,PAL.ink);rect(x0,y0,210,46,PAL.panel);
-    rect(x0+5,y0+5,30,36,G.meCol.j);rect(x0+5,y0+33,30,8,G.meCol.s);
-    text(String(b.num),x0+20,y0+28,12,G.meCol.j==='#ece6d6'?PAL.ink:PAL.chalk,'center',G.meCol.j!=='#ece6d6');
+    rect(x0+5,y0+5,30,36,col.j);rect(x0+5,y0+33,30,8,col.s);
+    text(String(b.num),x0+20,y0+28,12,col.j==='#ece6d6'?PAL.ink:PAL.chalk,'center',col.j!=='#ece6d6');
     const nm=pname(b).toUpperCase();
     text(nm.length>17?nm.slice(0,16)+'.':nm,x0+44,y0+21,12,PAL.chalk,'left');
     text(`${POS[b.pos].toUpperCase()} · THR ${b.thr}`,x0+44,y0+37,9,PAL.dim,'left',false);
     text('★'.repeat(starsOf(b)),x0+204,y0+37,10,PAL.gold,'right',false);
   });
   // right info (on a touch screen the timeout button sits there instead)
-  if(!touchUI)hud(W-10,0,0,CROP,()=>{
+  if(!touchUI||G.oppBall&&G.advPt)hud(W-10,0,0,CROP,()=>{
     rect(W-158,8,148,44,PAL.ink);rect(W-156,10,144,40,PAL.panel);
     {const L=G.look,lab=L.wx==='clear'?TOD_NAME[L.tod]:`${L.tod==='golden'?'DUSK':TOD_NAME[L.tod]} · ${WX_NAME[L.wx]}`;text(lab,W-146,26,lab.length>15?8:10,PAL.dim,'left',false)}
-    text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
+    if(G.oppBall&&G.advPt)text('DEFENSE · 1.5X',W-146,42,11,PAL.gold,'left'); // their disc: no timeouts, the clock runs a bit quicker
+    else text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
   });
   // notes along the bottom (on a touch screen, clear of the thumb buttons)
   const tf=PHONE?13:10,tx0=touchUI?Math.max(110,pxToCanvas(96))+pxToCanvas(20):10;
-  G.toasts.forEach((t,i)=>{const y=H-34-i*(tf+8);ctx.globalAlpha=Math.min(1,t.t*2);rect(tx0,y-tf-3,Math.min(W-20,t.s.length*tf*.8+20),tf+7,'rgba(11,18,26,.8)');text(t.s.toUpperCase(),tx0+8,y,tf,PAL.gold,'left',false);ctx.globalAlpha=1});
+  G.toasts.forEach((t,i)=>{const y=H-34-rowLift-i*(tf+8);ctx.globalAlpha=Math.min(1,t.t*2);rect(tx0,y-tf-3,Math.min(W-20,t.s.length*tf*.8+20),tf+7,'rgba(11,18,26,.8)');text(t.s.toUpperCase(),tx0+8,y,tf,PAL.gold,'left',false);ctx.globalAlpha=1});
   // stall
   if(G.holder>=0&&G.phase==='live'){
     const h=G.off[G.holder],n=stallNum();
@@ -3497,8 +3568,8 @@ function drawHUD(){
     }
   }
   if(G.phase==='ready')text('CHECK',W/2,sy(-1.5)-4,14,PAL.sea,'center');
-  // controls strip (laptop)
-  if(!touchUI&&(G.phase==='live'||G.phase==='ready'||G.phase==='flight')){
+  // controls strip (laptop): throw keys, so not on defense, where the defense row sits instead
+  if(!touchUI&&!G.oppBall&&(G.phase==='live'||G.phase==='ready'||G.phase==='flight')){
     rect(0,H-20,W,20,'rgba(11,18,26,.72)');
     text('CLICK  FLAT    SHIFT+CLICK  HUCK    Q/E  CURVE    SPACE  PIVOT FAKE    T  TIMEOUT    ESC  PAUSE',W/2,H-6,10,PAL.dim,'center',false);
   }
@@ -3557,7 +3628,8 @@ let loopErrors=0;
 function loop(now){
   // the first frame's timestamp can be a hair before the page's start time; never step backwards
   const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
-  try{if(G&&!G.paused)update(dt);render();updatePad()}
+  // advanced defense runs at 1.5x, in two steps so each stays small
+  try{if(G&&!G.paused){if(advSpeed()>1){update(dt*.75);update(dt*.75)}else update(dt)}render();updatePad();syncDctl()}
   catch(err){if(loopErrors++<3)console.error(err)} // one bad frame must never freeze the game
   requestAnimationFrame(loop);
 }
@@ -3756,7 +3828,7 @@ function migrate(c){
     unlockLegends(c); // players who already qualify
   }
   if(c.mode==='coach'){const t=c.set&&typeof c.set==='object'?c.set:{diff:SET.diff,dyn:SET.dyn,auto:AUTO_LINES};
-    c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto,ring:!!t.ring}}
+    c.set={diff:DIFFS[t.diff]?t.diff:'normal',dyn:clamp(+t.dyn||0,-DYN_MAX,DYN_MAX),auto:!!t.auto,ring:!!t.ring,advD:!!t.advD}}
   for(const p of(c.jv||[]).concat(c.offseason?c.offseason.freshmen||c.offseason.recruits||[]:[]))if(!capsOK(p))setCaps(p,p.pot||ovr(p),Math.random,true);
   return c;
 }
@@ -4145,7 +4217,7 @@ function startCoach(teamId){
   for(const t of TEAMS){prestige[t.id]=t.elite?5:randi(1,5);rosters[t.id]=genRoster(Math.random,prestige[t.id],t.elite)}
   const ro=rosters[teamId];
   CAR={v:1,mode:'coach',teamId,year:1,cc:8,fac:{train:1,cond:1,scout:1,feeder:1},wear:{},size:BASE_SIZE,lines:{O:bestLine(ro,'O').map(p=>p.id),D:bestLine(ro,'D').map(p=>p.id)},
-    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false,ring:false}};
+    rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false,ring:false,advD:false}};
   CAR.jv=genJV(CAR);
   newSeason();saveProgram();showCoachHub();
 }
@@ -4606,7 +4678,8 @@ function boot(data){
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 window.__huck={get dset(){return G&&G.dset},tune:DTUNE,setPolicy:(p,hook)=>{G.dPolicy=p==='coach'?'coach':'manual';G.dHook=hook||null;if(p==='middle')G.dset=Object.assign({},DSET_MID)},coachD:(w,c)=>coachD(w,c),coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
-  endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),endPointFatigue:()=>endPointFatigue(),get pbpWhy(){return PBP_WHY},set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
+  endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),endPointFatigue:()=>endPointFatigue(),get advSpeed(){return advSpeed()},
+  forceGoal:()=>{if(!G||!G.oppBall||G.holder<0)return;const t=G.off[G.holder],e=G.off.find(o=>o!==t);goal(e,t)},get pbpWhy(){return PBP_WHY},set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
   get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},pbpLines:(l,r,o)=>pbpLines(l,r,o),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
 </script>
