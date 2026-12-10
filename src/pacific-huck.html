@@ -847,7 +847,12 @@ function clearTimers(){if(G)for(const t of G.timers)clearTimeout(t)}
 function later(fn,ms){const t=setTimeout(fn,ms);G.timers.push(t);return t}
 
 function banner(text,sub,col,dur,y){if(G.demo||G.headless)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2,y}}
-const stallSec=()=>.85*(1-.05*Math.max(0,diffL()-1)); // a second-ish per count, quicker on Doom and Edward's Despair
+// a second-ish per count, quicker on Doom and Edward's Despair; on a defense point it's their count, at its normal pace
+const stallSec=()=>G&&G.oppBall?.85:.85*(1-.05*Math.max(0,diffL()-1));
+// The difficulty on the mark's hand blocks and on drops: on your offense it makes both likelier as it rises; on a
+// defense point it works for them instead (your mark gets fewer hands on their throws, they drop fewer).
+const markBlockK=()=>G&&G.oppBall?Math.max(.55,1-.1*diffL()):1+.35*diffL();
+const dropK=()=>G&&G.oppBall?Math.max(.5,1-.12*diffL()):1+.4*diffL();
 function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
 // Curve: Q and E lean the next throw left or right (three states, resets after every throw). The disc
@@ -865,7 +870,7 @@ const bendAt=(b,s)=>s>0&&s<1?2*s*(1-s)*b.k:0;
 // How far off target a throw can land (yards): bad throwers spray it, good ones put it on a dime.
 function throwErr(thr,d,type){
   const e=d*(type==='flat'?(.075-thr*.0065):(.12-thr*.009));
-  return e*(G&&stallNum()>=8?1.5:1)*(1+.15*diffL());
+  return e*(G&&stallNum()>=8?1.5:1)*(G&&G.oppBall?1:1+.15*diffL()); // their throws aren't made worse by the difficulty
 }
 const huckRange=t=>46+t*2.9;
 
@@ -1840,7 +1845,7 @@ function throwDisc(type,ax,ay,ai){
   }
   // straight through the wedge: full hand-block chance. Bent around it: much lower. Released into it: full.
   if((relIn||straightIn)&&G.markerSet&&d>3){
-    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*(1+.35*diffL());
+    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK();
     if(Math.random()<pb){
       G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=1.2;
       defPlay({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h},1.2,false,Math.cos(ang),Math.sin(ang));
@@ -1976,7 +1981,7 @@ function updateFlight(dt){
     // he won the position battle; now he just has to hang on
     // drops are rare, like real ultimate: worse hands, tired legs, a defender on him, a huck, a layout or a toe
     // catch make them likelier
-    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*(1+.4*diffL())*(RE?RE.drop:1)+(RE&&RE.miss?RING_MISS_DROP:0);
+    const miss=(.05-c.e.p.hnd*.005+(c.dive?.15:0)+(toe?.06:0)+(pD>.3?.05:0)+(huck?.03:0))*dropK()*(RE?RE.drop:1)+(RE&&RE.miss?RING_MISS_DROP:0);
     const pc=1-clamp(miss*.5,.006,RE&&RE.miss?.65:.33); // a missed ring can make it a likely drop
     if(Math.random()<pc){if(stepIn)c.e.x=90.05;doCatch(c.e,f,c.dive?'LAYOUT!':toe?'TOE':huck&&f.ring&&f.ring.grade==='perfect'?'SKYED!':null);if(c.dive)maybeInjury(c.e,.05);
       if(by&&!huck&&!by.act){const d=dist(by.x,by.y,x,y);if(d>.5+by.p.def*.03&&d<4&&Math.random()<(pD>.1?.55:d<3?.3:0))layoutAt(by,x,y,d)}} // a bid that comes up empty
@@ -4345,7 +4350,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
+window.__huck={lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
   endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
   get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
