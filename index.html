@@ -791,6 +791,7 @@ function newMatch(o){
   G.meCol={j:me.team.c1,s:me.team.c2};
   G.oppCol=colorClose(me.team.c1,opp.team.c1)?{j:'#ece6d6',s:opp.team.c1}:{j:opp.team.c1,s:opp.team.c2};
   G.savedLines=o.savedLines||null;G.cond=o.cond||1;
+  G.dset=Object.assign({},DSET_MID);
   G.en={};G.pp={};G.hurt={};G.load=0;G.timeouts=2;G.autoLines=!G.demo&&setOf(G.career).auto;G.ringOn=!G.demo&&!!setOf(G.career).ring;G.lastLine=null;G.toasts=[];
   // the difficulty is locked in for this game (Dynamic starts from wherever it was left)
   G.diff=G.demo?null:diffFrom(setOf(G.career));
@@ -899,8 +900,64 @@ function throwErr(thr,d,type){
 }
 const huckRange=t=>46+t*2.9;
 
+// ---------------------------------------------------------------- your calls on a defense point
+// G.dset: the scheme, the force, the sideline trap, and how hard your line poaches and presses (0 to 4). Set by
+// you in advanced defense, by the coach otherwise; carried from one defense point to the next within a game.
+const DSET_MID={scheme:'person',force:'fh',trap:false,poach:2,press:2};
+const POACH_K=[0,.12,.2,.35,.5];      // how far the guard of a man out of the play sags toward the throwing lane
+const POACH_FROM=[99,26,24,18,14];    // ... once his man is this far from the disc
+const MARK_D=[1.6,1.4,1.2,1,.8];      // how close the mark stands
+const PRESS_PB=[.55,.78,1,1.35,1.75]; // ... how often he gets a hand on a throw into him
+const MARK_WEDGE=[.62,.71,.8,.92,1.05]; // ... and how wide an angle he takes away (radians either side)
+const PRESS_DENY=[.8,.9,1,1.15,1.3];  // how hard the rest overplay the force side, which leaves the break side open
+const JUMP_R=[0,1.5,2.5,4,6];           // a poacher this close to a flat throw's path jumps the lane when it's thrown
+const PRESS_LOAD=[0,0,0,2,4];         // extra legs it costs your D-line, at the end of the point
+const FORCES=['fh','bh','mid'];
+const dCall=()=>G&&G.oppBall&&G.dset?G.dset:null; // your calls, only while they have the disc
+const trapZone=y=>Math.abs(y-20)>=8; // within 12 yards of a sideline
+const trapped=()=>{const D=dCall();return!!(D&&D.trap&&G.anchor&&trapZone(G.anchor.y))}; // the sideline is helping your mark
+const wedgeOf=()=>dCall()?MARK_WEDGE[G.dset.press]+(trapped()?.3:0):.8;
+// Zone on a defense point: the zone breaks on a throw sooner than a man defender and collapses on it, but a good
+// thrower beats it (he holds the cup, hits the seams in rhythm) and the wind makes every throw through it harder.
+const zoneWind=()=>clamp((G.wind.mph-7)*.0125,-.05,.125); // (the wind already drifts their hucks out against a zone)
+// Zone on a defense point, against the man with the disc (a typical thrower on their O-line is about a 6.5): in calm air it's no
+// better than person, the wind tips it toward zone, and a good thrower tips it back.
+const zoneReact=thr=>dCall()?clamp(1+(thr-6)*.12-zoneWind()*1.5,.4,1.5):.5; // how late the zone breaks on a throw
+// the cup's point man is guarding a space, not a man: a good thrower gets around him, the wind makes that harder
+// the cup stops throws through it, not the swing around it
+const zoneMarkK=(thr,gain)=>dCall()&&G.dScheme==='zone'?(gain<=4?.2:1)*clamp(.85-(thr-6.5)*.25+zoneWind()*1.5,.3,1.5):1;
+// how fast the zone shifts, against how fast this thrower moves it on
+const zoneShift=()=>{if(!dCall()||G.holder<0)return 1;const h=G.off[G.holder];return h?clamp(1-(h.p.thr-6)*.08+zoneWind(),.75,1.25):1};
+// a zone defender is guarding space, so he gets to a throw later than a man who's been on the receiver all along
+const zoneDK=thr=>dCall()&&G.dScheme==='zone'?clamp(.75-(thr-6.5)*.22+zoneWind()*1.5,.35,1.5):1;
+const zoneHelpR=thr=>dCall()?clamp(6-(thr-6)*.8+zoneWind()*10,3,11):8;
+function setD(k,v,why){
+  const D=G.dset;if(!D||!(k in DSET_MID))return;
+  if(k==='poach'||k==='press')v=clamp(Math.round(+v),0,4);
+  else if(k==='trap')v=!!v;
+  else if(k==='scheme')v=v==='zone'?'zone':'person';
+  else if(k==='force')v=FORCES.includes(v)?v:'fh';
+  if(D[k]===v)return;
+  D[k]=v;
+  if(why)logEv('coach',{what:k,v,why});
+}
+// the open side for a thrower at y: forehand +1, backhand -1, middle toward the middle; the trap pins him to his
+// sideline when he's near one
+function forceOS(y){
+  const D=G.dset||DSET_MID;
+  if(D.trap&&trapZone(y))return y<20?-1:1;
+  return D.force==='fh'?1:D.force==='bh'?-1:y<20?1:-1;
+}
+// a scheme change happens on their next catch, so nobody teleports
+function switchScheme(sc){
+  G.dScheme=sc;G.style=sc==='zone'?'zoneO':'vert';
+  styleRoles(STYLE_HANDLERS[G.style]);styleOrder();
+  for(const d of G.def){d.zr=null;d.cupSpot=null;d.juke=null}
+  if(sc==='zone')zoneRoles();
+}
 function computeForce(hint){
   const y=G.anchor.y;
+  if(dCall()){G.os=forceOS(y);G.markAng=Math.atan2(-G.os,.35);return}
   G.os=Math.abs(y-20)<6?(hint||(Math.random()<.5?1:-1)):(y<20?-1:1);
   G.markAng=Math.atan2(-G.os,.35);
 }
@@ -1105,17 +1162,22 @@ function manSpot(d,o,mx,my){
   const a=G.anchor,os=G.os,toD=Math.hypot(a.x-mx,a.y-my)||1,ux=(a.x-mx)/toD,uy=(a.y-my)/toD;
   const inside=.8+d.p.def*.04; // on a cut: hip to hip, good defenders win more of the inside
   if(o.state==='jab'||o.state==='scut'||o.state==='linger'||o.state==='chase'||o.state==='cut')return[mx+ux*inside,my+uy*inside];
-  const tight=1.35-d.p.def*.065,redZone=a.x>70?.6:1,slow=Math.max(0,o.speed-d.speed)*.35;
+  const tight=1.35-d.p.def*.065,redZone=a.x>70?.6:1,slow=Math.max(0,o.speed-d.speed)*.35,D=dCall();
   let x,y;
-  if(o.lane==='H'&&toD<14){x=mx+1.2;y=my+os*.9} // a handler: take away the up-the-line, give him the dump
+  if(D&&D.trap&&trapZone(a.y)&&o.lane==='H'&&toD<18&&(o.y-a.y)*(20-a.y)>0){x=mx+ux*2.2;y=my+uy*2.2} // the trap: front the swing back to the middle
+  else if(o.lane==='H'&&toD<14){x=mx+1.2;y=my+os*.9; // a handler: take away the up-the-line, give him the dump
+    if(D&&D.poach>2){x+=(D.poach-2)*2;y=lerp(y,20,(D.poach-2)*.2)}} // a heavy poach helps from the handlers too
   else{
     // close to the disc he fronts him (between him and the disc) to take away the easy under; the farther out
     // the man is, the more he shifts to the force side and drops deep so he can't get beat long. Depth is
     // measured along the man's line to the disc.
     const far=clamp((toD-18)/22,0,1),dp=(-1+2.6*far)*tight*redZone+slow;
-    x=mx-ux*dp;y=my-uy*dp+os*(.3+.7*far)*tight;
+    x=mx-ux*dp;y=my-uy*dp+os*(.3+.7*far)*tight*(D?PRESS_DENY[D.press]:1);
+    if(D&&D.trap&&trapZone(a.y)){x=lerp(x,mx+ux*.6,.35);y=lerp(y,my+uy*.6,.35)} // the field is half as wide: play him tighter
+    if(D&&D.trap&&trapZone(a.y))y+=Math.sign(20-a.y)*1.5; // the trap: everyone takes away the inside
   }
-  if(toD>24&&o.state==='stack'){const k=clamp((toD-24)*.02,0,.2);x=lerp(x,(mx+a.x)/2,k);y=lerp(y,(my+a.y)/2,k)} // poach the lane a little
+  const pf=D?POACH_FROM[D.poach]:24;
+  if(toD>pf&&o.state==='stack'){const k=(D?POACH_K[D.poach]:.2)*clamp((toD-pf)/10,0,1);x=lerp(x,(mx+a.x)/2,k);y=lerp(y,(my+a.y)/2,k)} // poach the lane
   return[clamp(x,.5,109),clamp(y,.8,39.2)];
 }
 // Does his defender buy the jab? Quick cutters fake out weak defenders; a good one almost never bites.
@@ -1223,14 +1285,15 @@ function zoneSpot(d){
   return cl(x,y);
 }
 function defSteer(d,o,dt,mul){
-  if(G.dScheme==='zone'&&d.zr){const[x,y]=zoneSpot(d);steer(d,x,y,.95*mul,dt,45,6);if(Math.abs(d.vx)<.5)d.face=G.anchor.x>d.x?1:-1;return}
+  if(G.dScheme==='zone'&&d.zr){const[x,y]=zoneSpot(d);steer(d,x,y,.95*mul*zoneShift(),dt,45,6);if(Math.abs(d.vx)<.5)d.face=G.anchor.x>d.x?1:-1;return}
   guardSteer(d,o,dt,mul);
 }
 function markSteer(d,dt){
   const h=G.holder>=0?G.off[G.holder]:null;
   if(!h){guardSteer(d,G.off[d.idx],dt);return}
   const ang=G.fake>0?Math.atan2(G.os*.9,.5):G.markAng;
-  const mx=h.x+Math.cos(ang)*1.2,my=h.y+Math.sin(ang)*1.2;
+  const R=dCall()?MARK_D[G.dset.press]:1.2;
+  const mx=h.x+Math.cos(ang)*R,my=h.y+Math.sin(ang)*R;
   steer(d,mx,my,1.15,dt,55,7);
   if(dist(d.x,d.y,mx,my)<1.8)G.markerSet=true;
   d.face=h.x>d.x?1:-1;
@@ -1786,8 +1849,8 @@ function openness(e){
   const d={x:od.x,y:od.y,vx:od.vx,vy:od.vy,speed:od.speed,p:od.p};
   // everyone else keeps moving with the man he guards
   const others=G.def.filter(q=>q!==od).map(q=>({x:q.x,y:q.y,vx:q.vx,vy:q.vy,p:q.p,speed:q.speed,mark:q.idx===G.holder,
-    pursue:G.dScheme==='zone'&&q.idx!==G.holder&&dist(q.x,q.y,ax,ay)<=8}));
-  let delay=clamp(.24-od.p.def*.014,.08,.22)*(G.dScheme==='zone'?.5:1);
+    pursue:G.dScheme==='zone'&&q.idx!==G.holder&&dist(q.x,q.y,ax,ay)<=zoneHelpR(h.p.thr)}));
+  let delay=clamp(.24-od.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(h.p.thr):1);const zk=zoneDK(h.p.thr);
   const dt=1/60,end=T+(huck?.28:.36);
   for(f.t=dt;f.t<=end;f.t+=dt){
     const m=meetPoint(r,f);r.tx=m[0];r.ty=m[1];
@@ -1801,14 +1864,14 @@ function openness(e){
     const c=discAt(f,f.t);
     if(c.z<=0)return .95;
     if(f.t<.07)continue;
-    for(const q of others)if(!(q.mark&&f.t<.3)&&c.z<=1.95+q.p.jmp*.09&&dist(q.x,q.y,c.x,c.y)<.5+q.p.def*.03)return .45;
-    if(c.z<=1.95+d.p.jmp*.09&&dist(d.x,d.y,c.x,c.y)<.68+d.p.def*.035)return .8;
+    for(const q of others)if(!(q.mark&&f.t<.3)&&c.z<=1.95+q.p.jmp*.09&&dist(q.x,q.y,c.x,c.y)<.5+q.p.def*.03)return .45*zk;
+    if(c.z<=1.95+d.p.jmp*.09&&dist(d.x,d.y,c.x,c.y)<.68+d.p.def*.035)return .8*zk;
     const rd=dist(r.x,r.y,c.x,c.y);
     if(c.z<=1.9+r.p.jmp*.09&&rd<1.15+r.p.hnd*.03+(c.late?.65:0)){
       const[ux,uy]=dirAt(f,f.t),rAlong=(r.x-c.x)*ux+(r.y-c.y)*uy;
       let p=posD(r.p,d.p,d.x,d.y,c.x,c.y,ux,uy,rAlong,rd,huck,c.late);
       for(const q of others)if(!(q.mark&&f.t<.4))p=Math.max(p,posD(r.p,q.p,q.x,q.y,c.x,c.y,ux,uy,rAlong,rd,huck,c.late));
-      return 1-(1-p)*(1-miss);
+      return 1-(1-p*zk)*(1-miss);
     }
   }
   return .95;
@@ -1862,7 +1925,7 @@ function throwDisc(type,ax,ay,ai){
   const thrower=G.holder;
   type==='huck'?SFX.huck():SFX.throw();
   h.face=tx>=h.x?1:-1;act(h,'throw');
-  const relIn=Math.abs(angDiff(bend.rel,G.markAng))<.8,straightIn=Math.abs(angDiff(bend.straight,G.markAng))<.8;
+  const wd=wedgeOf(),relIn=Math.abs(angDiff(bend.rel,G.markAng))<wd,straightIn=Math.abs(angDiff(bend.straight,G.markAng))<wd;
   if(G.evLog){ // a break throw: one that goes where the mark is taking away
     const to=G.aiTo||G.off.filter(e=>e!==h).sort((a,b)=>dist(a.x,a.y,tx,ty)-dist(b.x,b.y,tx,ty))[0];
     const gain=tx-h.x,dump=gain<-1.5,swing=!dump&&Math.abs(gain)<=4&&Math.abs(ty-h.y)>=6;
@@ -1870,7 +1933,7 @@ function throwDisc(type,ax,ay,ai){
   }
   // straight through the wedge: full hand-block chance. Bent around it: much lower. Released into it: full.
   if((relIn||straightIn)&&G.markerSet&&d>3){
-    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK();
+    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK()*(dCall()?PRESS_PB[G.dset.press]*(trapped()?1.3:1)*zoneMarkK(thr,tx-h.x):1);
     if(Math.random()<pb){
       G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=1.2;
       defPlay({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h},1.2,false,Math.cos(ang),Math.sin(ang));
@@ -1887,22 +1950,31 @@ function throwDisc(type,ax,ay,ai){
     const m=meetPoint(rcv,G.flight),mx=m[0],my=m[1];
     rcv.state='chase';rcv.tx=mx;rcv.ty=my;rcv.toe=!!m[2]; // meetPoint keeps it inbounds
     // zone defenders face the thrower instead of their man, so they break on a throw sooner
-    const dd=G.def[rcv.idx];dd.state='chase';dd.tx=mx;dd.ty=my;dd.chaseDelay=clamp(.24-dd.p.def*.014,.08,.22)*(G.dScheme==='zone'?.5:1);
+    const dd=G.def[rcv.idx];dd.state='chase';dd.tx=mx;dd.ty=my;dd.chaseDelay=clamp(.24-dd.p.def*.014,.08,.22)*(G.dScheme==='zone'?zoneReact(thr):1);
+  }
+  // a poacher near the path jumps the lane (a flat throw; the deeper he's sagged, the more ground he covers)
+  const PD=dCall();
+  if(PD&&PD.poach>0&&type==='flat')for(const dd of G.def){
+    if(dd.state==='chase'||dd.idx===thrower||dd.state==='mark')continue;
+    const qx=dd.x-h.x,qy=dd.y-h.y,along=qx*G.flight.ux+qy*G.flight.uy,s=along/G.flight.dist;
+    if(s<.2||s>.85)continue;
+    const lat=Math.abs(qx*G.flight.uy-qy*G.flight.ux);if(lat>JUMP_R[PD.poach])continue;
+    dd.state='chase';dd.help=true;dd.jumpF=G.flight;dd.tx=h.x+G.flight.ux*along;dd.ty=h.y+G.flight.uy*along;dd.chaseDelay=clamp(.22-dd.p.def*.012,.08,.2)*(1-.08*PD.poach);
   }
   if(type==='huck'){
     let help=null,hd=20;
     for(const dd of G.def){if(dd.state==='chase'||dd.idx===thrower)continue;const q=dist(dd.x,dd.y,tx,ty);if(q<hd){hd=q;help=dd}}
     if(help){help.state='chase';help.help=true;help.tx=tx;help.ty=ty;help.chaseDelay=.5}
   }
-  if(G.dScheme==='zone')for(const dd of G.def){
-    if(dd.state==='chase'||dd.idx===thrower||dist(dd.x,dd.y,tx,ty)>8)continue;
+  if(G.dScheme==='zone'){const zr=zoneHelpR(thr);for(const dd of G.def){
+    if(dd.state==='chase'||dd.idx===thrower||dist(dd.x,dd.y,tx,ty)>zr)continue;
     dd.state='chase';dd.help=true;dd.tx=tx;dd.ty=ty;dd.chaseDelay=.15;
-  }
+  }}
   // the offense starts setting up for where it's going to be caught while it's in the air (the defense keeps
   // guarding off the real disc until the catch, apart from whoever is chasing the throw)
   const pa={x:clamp(rcv?rcv.tx:tx,0,FL),y:clamp(rcv?rcv.ty:ty,0,FW)},sv=[G.anchor,G.os,G.markAng];
   G.anchor=pa;computeForce();
-  G.flight.pa=pa;G.flight.nos=G.os;G.flight.px=pa.x;G.flight.py=pa.y;
+  G.flight.pa=pa;G.flight.nos=dCall()?forceOS(pa.y):G.os;G.flight.px=pa.x;G.flight.py=pa.y;
   if(G.style&&G.style!=='vert')G.spots=styleSetup(G.style);
   [G.anchor,G.os,G.markAng]=sv;
   G.def[thrower].state='guard';
@@ -1987,13 +2059,14 @@ function updateFlight(dt){
   if(c.e.side==='def'){
     // he got to it first, so he's in front of the throw: usually a D
     const own=c.e.idx===f.rcv,RE=f.ring?ringResult(f):null;
-    const pD=(RE?RE.miss?1.3:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6));
+    const pD=(RE?RE.miss?1.3:RE.d<.5?.8:1:1)*(own?clamp(.72+(c.e.p.def-thrP.thr)*.03+(c.dive?-.1:0),.45,.9):c.e.jumpF===f?clamp(.6+(c.e.p.def-thrP.thr)*.03,.4,.8):clamp(.4+(c.e.p.def-thrP.thr)*.03,.2,.6))*zoneDK(thrP.thr);
     if(Math.random()<pD){defPlay({label:c.dive?'LAYOUT D':'D!',x,y,by:c.e,kind:'d',f},z,c.dive);if(c.dive)maybeInjury(c.e,.05)}
     else{faceTo(c.e,G.off[f.thrower].x);if(c.dive)act(c.e,'layout',{dir:diveDir(c.e,x)});else act(c.e,'block')} // he gets there but can't get a hand on it
   }else{
     const huck=f.type==='huck';
     let{pD,by}=contest(c.e,x,y,ux,uy,c.dd,huck,late,d=>f.touched.has(d)||(d.idx===f.thrower&&f.t<.4));
     const RE=f.ring&&f.ring.e===c.e?ringResult(f):null;if(RE)pD=clamp(pD*RE.d+(RE.miss?RING_MISS_D:0),.02,.97);
+    pD*=zoneDK(thrP.thr);
     if(by&&Math.random()<pD){
       const byDive=late&&dist(by.x,by.y,x,y)>(by.idx===f.rcv?.68+by.p.def*.035:.5+by.p.def*.03);
       faceTo(c.e,G.off[f.thrower].x);act(c.e,huck?'sky':'catch');
@@ -2191,6 +2264,7 @@ function doCatch(e,f,label){
   G.holder=e.idx;e.state='holder';e.vx*=.35;e.vy*=.35;
   G.anchor={x:e.x,y:e.y};
   G.phase='live';G.settle=.28;G.stallT=0;G.markerSet=false;G.resetCut=false;G.ditch=-1;G.fake=0;
+  if(dCall()&&G.dset.scheme!==G.dScheme)switchScheme(G.dset.scheme);
   computeForce(f.px!=null&&dist(e.x,e.y,f.px,f.py)<6?f.nos:0);assignSlots();
   // cuts still headed somewhere useful for the new thrower carry on (the continuation); the rest clear out
   const mid=liveMid();
@@ -2323,16 +2397,28 @@ function theirThrow(){
     if(dist(e.x,e.y,h.x,h.y)<4)continue;
     const{ax,ay,huck}=leadSpot(h,e),len=dist(h.x,h.y,ax,ay);
     if(len>(huck?huckRange(thr):flatRange(thr))+2)continue;
-    const inWedge=G.markerSet&&Math.abs(angDiff(Math.atan2(ay-h.y,ax-h.x),G.markAng))<.8;
+    const inWedge=G.markerSet&&Math.abs(angDiff(Math.atan2(ay-h.y,ax-h.x),G.markAng))<wedgeOf();
     const gain=ax-h.x,dy=ay-h.y;
     opts.push({e,ax,ay,huck,inWedge,kind:huck?'huck':gain<-1.5?'dump':Math.abs(gain)<=4&&Math.abs(dy)>=6?'swing':'up',
-      dv:spotVal(ax,ay)-spotVal(h.x,h.y),o:clamp(openCached(e)+(Math.random()-.5)*(1-read)*.3,0,1),
-      block:inWedge?pbBase*(G.fake>0?.2:1)*(huck?1.2:1):0});
+      dv:spotVal(ax,ay)-spotVal(h.x,h.y),o:1-(1-clamp(openCached(e)+(Math.random()-.5)*(1-read)*.3,0,1))*(1-(huck?0:laneThreat(h,ax,ay,e)*clamp((read-.5)*1.4,0,1))), // a good reader sees the poacher; a weak one throws into him
+      block:inWedge?pbBase*(G.fake>0?.2:1)*(huck?1.2:1)*zoneMarkK(thr,gain):0});
   }
   const c=throwChoice(opts,st,read,G.markerSet&&G.fakeCd<=0&&G.fake<=0&&Math.random()<FAKE_PROB[press]);
   if(c.act==='fake'){pivotFake();logEv('fake',{p:h.p.base});G.demoTimer=rand(.12,.22);return}
   if(c.act==='throw'){G.aiTo=c.opt.e;throwDisc(c.opt.huck?'huck':'flat',c.opt.ax,c.opt.ay,true);G.aiTo=null;G.demoTimer=rand(.5,1);return}
   G.demoTimer=rand(.14,.22);
+}
+// A poacher sitting near the path of a flat throw: how likely he is to jump it, as the thrower sees him
+function laneThreat(h,ax,ay,e){
+  const D=dCall();if(!D||!D.poach)return 0;
+  const R=JUMP_R[D.poach],L=dist(h.x,h.y,ax,ay)||1,ux=(ax-h.x)/L,uy=(ay-h.y)/L;let t=0;
+  for(const dd of G.def){
+    if(dd.idx===e.idx||dd.idx===G.holder)continue;
+    const qx=dd.x-h.x,qy=dd.y-h.y,s=(qx*ux+qy*uy)/L,lat=Math.abs(qx*uy-qy*ux);
+    if(s<.2||s>.85||lat>R)continue;
+    t=Math.max(t,.15+.45*(1-lat/R));
+  }
+  return t;
 }
 // The choice itself. Each option: kind (up, huck, swing, dump), dv (what the spot is worth over where he is), o (the
 // D chance as he reads it) and block (the hand-block chance if it goes into the mark). canFake: he has a fake to sell.
@@ -2462,7 +2548,7 @@ function simDefPoint(x,fromPull,y){
 function applyDefResult(res){
   if(!res||res.applied)return;
   res.applied=true;G.after=null;G.defRes=null;G.evLog=null;
-  G.load+=7;
+  G.load+=7+(G.dset?PRESS_LOAD[G.dset.press]:0);
   G.oppBall=false;
   if(G.theirScheme)G.dScheme=G.theirScheme;
   if(res.scored){G.score[1]++;G.nextReceiver=0;afterPoint();return}
@@ -4375,7 +4461,7 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
+window.__huck={get dset(){return G&&G.dset},coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
   endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
   get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
