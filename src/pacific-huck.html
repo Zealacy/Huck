@@ -2067,6 +2067,7 @@ function updateFlight(dt){
 const TIP_G=9,TIP_EARLY=.35,TIP_REACT=.18; // how fast it falls; how long the man who tipped it (and the receiver), and everyone else, need to react
 function defPlay(o,z,dive,ux,uy){
   const by=o.by,f=o.f,hand=o.kind==='block';
+  if(by)o.byP=by.p.base; // the credit is his, even if he's hurt on the play and subbed off before the tip lands
   // the receiver it was meant for lays out for it too, a beat late
   const r=f&&f.rcv>=0?G.off[f.rcv]:null;
   if(r&&!r.act){const d=dist(r.x,r.y,o.x,o.y);if(d>.7&&d<3.6&&Math.abs(o.x-r.x)>=.3*d&&Math.random()<.65)layoutAt(r,o.x,o.y,d)}
@@ -2103,10 +2104,11 @@ function tipContact(f,c,x,y,z){
   const e=c.e,off=e.side==='off';f.touched.add(e);
   const pc=clamp((off?.24+e.p.hnd*.02:.2+e.p.def*.02)-(c.dive?.1:0),.1,.5);
   if(Math.random()<pc){
-    if(c.dive)maybeInjury(e,.05);
-    if(off){doCatch(e,f,c.dive?'LAYOUT!':'SAVED!');return}
-    const o=f.to;
-    turnover(Object.assign({},o,{label:c.dive?'LAYOUT D':o.label,by:e,x,y,caught:true,dive:c.dive,sub:e===o.by?`${pname(e.p)} tips it to himself`:`${pname(e.p)} catches the tip`}));return;
+    if(off){if(c.dive)maybeInjury(e,.05);doCatch(e,f,c.dive?'LAYOUT!':'SAVED!');return} // (offense: unchanged)
+    const o=f.to,hurtFirst=!G.oppBall; // on a defense point he's credited with the D before he's helped off (offense: unchanged)
+    if(c.dive&&hurtFirst)maybeInjury(e,.05);
+    turnover(Object.assign({},o,{label:c.dive?'LAYOUT D':o.label,by:e,byP:e.p.base,x,y,caught:true,dive:c.dive,sub:e===o.by?`${pname(e.p)} tips it to himself`:`${pname(e.p)} catches the tip`}));
+    if(c.dive&&!hurtFirst)maybeInjury(e,.05);return;
   }
   faceTo(e,x);if(c.dive)act(e,'layout',{dir:diveDir(e,x)});else act(e,'drop');
   const down=f.touched.size>=3||Math.random()<.7;tipDisc(e,x,y,z,f.ux,f.uy,f.to,{again:f,down}); // usually knocked down for good; sometimes popped up again
@@ -2285,7 +2287,7 @@ function goal(e,thrEnt,toe){
   }
 }
 function turnover(o){
-  const subs={d:o.by?`${pname(o.by.p)} gets the block`:'',block:o.by?`Point-block by ${tag(o.by.p)}`:'',drop:o.recv?`${o.recv.p.last} drops it`:'',turf:'Throwaway',out:'Out of bounds',stall:o.by?`Stall ten. ${o.by.p.last} on the mark`:'Stall ten'};
+  const subs={d:o.by?`${pname(o.byP||o.by.p)} gets the block`:'',block:o.by?`Point-block by ${tag(o.by.p)}`:'',drop:o.recv?`${o.recv.p.last} drops it`:'',turf:'Throwaway',out:'Out of bounds',stall:o.by?`Stall ten. ${o.by.p.last} on the mark`:'Stall ten'};
   SFX.turn();G.lastTO=o.label;G.toCount=(G.toCount||0)+1;
   const z0=G.disc.z||0;
   banner(o.label,o.sub||subs[o.kind]||'',PAL.red,1.4);
@@ -2300,7 +2302,7 @@ function turnover(o){
   G.phase='dead';G.deadT=1.5;
   const x=o.x;
   if(G.oppBall){ // you've got it back: from your end, the spot mirrors
-    const by=o.by&&mine(o.by)?o.by.p.base:null;
+    const by=o.by&&mine(o.by)?(o.byP||o.by.p.base):null;
     const thrE=o.thrower||(o.f&&G.off[o.f.thrower]);
     defEnd({scored:false,kind:o.kind,by,scorer:null,assist:null,x:clamp(FL-x,20,90),y:clamp(o.y,.5,39.5),
       label:o.label,dive:!!o.dive,caught:!!o.caught,thrower:thrE?thrE.p.base:null,recv:o.recv?o.recv.p.base:null,ex:x,ey:o.y});
