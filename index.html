@@ -387,7 +387,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 48.1 · Dec 10';
+const VERSION='Version 49 · Dec 10';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -909,7 +909,7 @@ const markBlockK=()=>G&&G.oppBall?byLevel(DTUNE.mb):1+.35*diffL();
 const dropK=()=>G&&G.oppBall?byLevel(DTUNE.dr):1+.4*diffL();
 // defense-point balance (set from harness measurements): how often your line gets its hands on their throws, by difficulty
 // Each table runs Easy, Normal, Hard, Doom, Despair (L = -1, 0, 1, 2, 3.5); Dynamic falls in between.
-const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],ob:[0,-.45,-1.05,-1.1,.3],
+const DTUNE={dk:[1.45,1.45,1.4,1.05,.3],mb:[1.35,1.3,1.1,.8,.2],dr:[1.35,1.3,1.1,.76,.28],bst:[1,1,1,.85,1],ob:[0,-.45,-.85,-1.1,.45],
   // their thrower: what a turnover costs in yards (a lot: it's the point), how much yards past kn count (flat, huck),
   // a swing's and a dump's fresh look, how choosy he is early in the count, and how long he looks after a catch
   to:80,hf:.3,fl:.15,kn:6,sw:1.5,dmp:2,wt:2,hd:[.5,1]};
@@ -957,12 +957,21 @@ const trapZone=y=>Math.abs(y-20)>=8; // within 12 yards of a sideline
 // out of position for a moment: a swing that beats your trap, or a break throw past a mark pressing hard
 const beaten=()=>!!(G&&G.oppBall&&G.dBeat&&G.t<G.dBeat);
 const BEAT_MUL=.55,BEAT_DELAY=1.7;
+const TRAP_WEDGE=1.1,TRAP_PB=1.7; // the trap's mark: the angle he takes away and how often he gets a hand on it
 const trapped=()=>{const D=dCall();return!!(D&&D.trap&&G.anchor&&trapZone(G.anchor.y))}; // the sideline is helping your mark
-const wedgeOf=()=>dCall()?Math.max(MARK_WEDGE[G.dset.press],trapped()?1.1:0):.8; // the trap lets him overplay the middle, it doesn't stack on pressure
-// how much your call (pressure, the trap) changes the point-block chance; a good thrower beats a tight mark with a pivot
-// a tired line can't hold a tight mark: under 70 energy the extra from pressure fades
+// What a tight mark (pressure, the trap) gets you is a gamble on the thrower: a weak one can't get around it, an
+// average one (about a 6.6) gives it the usual extra, and a big arm pivots past it, so against him the extra angle and
+// the extra hand blocks fade to nothing (never below the usual mark) and your line has overplayed the force side for
+// free. A tight mark needs legs too: under 70 energy the extra fades.
 const lineTired=()=>{const ids=G.myLine.map(p=>p.id),en=ids.reduce((a,id)=>a+(G.en[id]??100),0)/Math.max(1,ids.length);return clamp((70-en)/30,0,1)};
-const markCallK=thr=>{if(!dCall())return 1;const k=Math.max(PRESS_PB[G.dset.press],trapped()?1.3:0);return 1+(k-1)*clamp(1.4-(thr-6)*.2,.3,1.4)*(k>1?1-.8*lineTired():1)};
+// how much of a tight mark's extra this thrower feels: by his rating as his card shows it (the difficulty works through
+// the mark and drop tables, not here)
+const tightK=h=>clamp(1-((h.p.base||h.p).thr-6.6)*.67,0,1.76)*(1-.8*lineTired());
+// how wide an angle the mark takes away (radians either side); the trap lets him overplay the middle, it doesn't stack on pressure
+const callWedge=()=>dCall()?Math.max(MARK_WEDGE[G.dset.press],trapped()?TRAP_WEDGE:0):.8; // the side your line overplays, as called
+const wedgeOf=h=>{const w=callWedge();return dCall()&&w>.8?.8+(w-.8)*tightK(h):w};
+// how much your call changes the point-block chance
+const markCallK=h=>{if(!dCall())return 1;const k=Math.max(PRESS_PB[G.dset.press],trapped()?TRAP_PB:0);return k>1?1+(k-1)*1.25*tightK(h):1+(k-1)*clamp(1.4-(h.p.thr-6)*.2,.3,1.4)};
 // Zone on a defense point: the zone breaks on a throw sooner than a man defender and collapses on it, but a good
 // thrower beats it (he holds the cup, hits the seams in rhythm) and the wind makes every throw through it harder.
 const zoneWind=()=>clamp((G.wind.mph-7)*.0125,-.05,.125); // (the wind already drifts their hucks out against a zone)
@@ -1004,7 +1013,10 @@ function coachD(when,c){
   if(G.dHook){G.dHook(when,c);return} // a test policy
   if(G.dPolicy!=='coach')return;
   const D=G.dset,ids=G.myLine.map(p=>p.id),en=ids.reduce((s,id)=>s+(G.en[id]??100),0)/Math.max(1,ids.length);
-  const aThr=G.off.reduce((s,e)=>s+e.p.thr,0)/Math.max(1,G.off.length);
+  const arm=e=>(e.p.base||e.p).thr; // as his card shows it
+  const aThr=G.off.reduce((s,e)=>s+arm(e),0)/Math.max(1,G.off.length);
+  // pressure is a gamble on the arm: tight on a shaky one, off a big one, and only with the legs for it
+  const pressFor=(t,many)=>en<60?[1,'tired']:t>=7.5?[1,many?'strong throwers':'strong thrower']:t<=(many?6:5.5)?[4,many?'weak throwers':'weak thrower']:en>=80?[3,D.press>3?(many?'decent throwers':'decent thrower'):'fresh legs']:[2,D.press>2?'save legs':'legs back'];
   if(when==='start'){
     G.dRun=0;
     // the zone's odds: wind, rain and weak throwers; the reason given is whichever pushed hardest
@@ -1013,12 +1025,12 @@ function coachD(when,c){
     const sc=Math.random()<zp?'zone':'person';
     const top=Math.max(pw,pr,pt);
     setD('scheme',sc,sc==='person'?'new point':top<=0?'mix':top===pt?'weak throwers':top===pr?'rain':G.wind.mph>=10?'wind':'breeze');
-    const pq=aThr>=7.5?1:aThr<=6?3:2;
-    setD('poach',pq,pq===1?'strong throwers':pq===3?'weak throwers':pq<D.poach?'decent throwers':'no big arms');
-    const pz=en<60?1:en>=80?3:2;
-    setD('press',pz,pz===1?'tired':pz===3?'fresh legs':pz<D.press?'save legs':'legs back');
-    const pin=!!(c&&(pinnedY(c.y)||D.trap&&trapZone(c.y))); // on within 8 yards of a sideline, off past 12
-    setD('trap',pin,pin?'pinned':'middle');
+    // the line sags into the lanes, all the way against weak throwers (it pays against every arm, most against a shaky one)
+    const pq=aThr<=6?4:3;
+    setD('poach',pq,pq===4?'weak throwers':D.poach>3?'decent throwers':'clog the lanes');
+    setD('press',...pressFor(aThr,true));
+    const pin=!!(c&&(pinnedY(c.y)||D.trap&&trapZone(c.y))&&aThr<7.5); // on within 8 yards of a sideline, off past 12; a big-armed line swings out of it
+    setD('trap',pin,pin?'pinned':aThr>=7.5?'strong throwers':'middle');
     return;
   }
   // a catch: how is it going?
@@ -1027,13 +1039,13 @@ function coachD(when,c){
   if(Math.random()>COACH_LOOK)return;
   if(D.scheme==='zone'&&g>=10)setD('scheme','person','zone beaten');
   else if(D.scheme==='person'&&G.dRun>=2)setD('scheme','zone','cutters open');
-  const y=G.anchor.y;
-  if(!D.trap&&pinnedY(y))setD('trap',true,'pinned');
+  // who has it now: the trap and the mark go by his arm, and a shaky one gets the full poach
+  const y=G.anchor.y,h=G.holder>=0?G.off[G.holder]:null,t=h?arm(h):6.6;
+  if(!D.trap&&pinnedY(y)&&t<7.5)setD('trap',true,'pinned');
   else if(D.trap&&!trapZone(y))setD('trap',false,'middle');
-  if(en<60&&D.press>1)setD('press',1,'tired');
-  // who has it now: sag off a weak thrower to clog his lanes, stay home on a strong one
-  const h=G.holder>=0?G.off[G.holder]:null;
-  if(h&&D.scheme==='person'){const pq=h.p.thr<=5.5?3:h.p.thr>=8?1:2;if(pq!==D.poach)setD('poach',pq,pq===1?'strong thrower':pq===3?'weak thrower':pq<D.poach?'decent thrower':'no big arm')}
+  else if(D.trap&&t>=7.5)setD('trap',false,'strong thrower');
+  if(h)setD('press',...pressFor(t,false));
+  if(h&&D.scheme==='person'){const pq=t<=5.5?4:3;if(pq!==D.poach)setD('poach',pq,pq===4?'weak thrower':D.poach>3?'decent thrower':'clog the lanes')}
 }
 function switchScheme(sc){
   G.dScheme=sc;G.style=sc==='zone'?'zoneO':'vert';
@@ -2012,15 +2024,17 @@ function throwDisc(type,ax,ay,ai){
   const thrower=G.holder;
   type==='huck'?SFX.huck():SFX.throw();
   h.face=tx>=h.x?1:-1;act(h,'throw');
-  const wd=wedgeOf(),relIn=Math.abs(angDiff(bend.rel,G.markAng))<wd,straightIn=Math.abs(angDiff(bend.straight,G.markAng))<wd;
+  const wd=wedgeOf(h),relIn=Math.abs(angDiff(bend.rel,G.markAng))<wd,straightIn=Math.abs(angDiff(bend.straight,G.markAng))<wd;
+  // a break: the disc goes where your line overplayed (as called; a big arm gets it past a tight mark more often)
+  const bw=Math.max(wd,callWedge()),brk=!!(G.markerSet&&(Math.abs(angDiff(bend.rel,G.markAng))<bw||Math.abs(angDiff(bend.straight,G.markAng))<bw));
   if(G.evLog){ // a break throw: one that goes where the mark is taking away
     const to=G.aiTo||G.off.filter(e=>e!==h).sort((a,b)=>dist(a.x,a.y,tx,ty)-dist(b.x,b.y,tx,ty))[0];
     const gain=tx-h.x,dump=gain<-1.5,swing=!dump&&Math.abs(gain)<=4&&Math.abs(ty-h.y)>=6;
-    logEv('throw',{p:h.p.base,to:to&&to.p.base,type,gain,swing,dump,brk:G.markerSet&&(relIn||straightIn),st:stallNum()});
+    logEv('throw',{p:h.p.base,to:to&&to.p.base,type,gain,swing,dump,brk,st:stallNum()});
   }
   // straight through the wedge: full hand-block chance. Bent around it: much lower. Released into it: full.
   if((relIn||straightIn)&&G.markerSet&&d>3){
-    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK()*(dCall()?markCallK(thr)*zoneMarkK(thr,tx-h.x):1);
+    const pb=clamp(.5-thr*.035,.1,.5)*(G.fake>0?.2:1)*(type==='huck'?1.2:1)*(relIn?1:.25)*markBlockK()*(dCall()?markCallK(h)*zoneMarkK(thr,tx-h.x):1);
     if(Math.random()<pb){
       G.holder=-1;G.disc.x=h.x+Math.cos(ang)*1.5;G.disc.y=h.y+Math.sin(ang)*1.5;G.disc.z=1.2;
       defPlay({label:'HANDBLOCK',x:G.disc.x,y:G.disc.y,by:G.def[thrower],kind:'block',thrower:h},1.2,false,Math.cos(ang),Math.sin(ang));
@@ -2028,7 +2042,7 @@ function throwDisc(type,ax,ay,ai){
     }
   }
   const L=Math.hypot(tx-h.x,ty-h.y)||1;
-  G.flight={type,brk:!!(G.markerSet&&(relIn||straightIn)),fx:h.x,fy:h.y,tx,ty,t:0,T,dist:L,ux:(tx-h.x)/L,uy:(ty-h.y)/L,apex:arcOf(type,L),touched:new Set(),thrower,bend};
+  G.flight={type,brk,fx:h.x,fy:h.y,tx,ty,t:0,T,dist:L,ux:(tx-h.x)/L,uy:(ty-h.y)/L,apex:arcOf(type,L),touched:new Set(),thrower,bend};
   G.holder=-1;G.phase='flight';
   h.state='clear';h.timer=1;h.stay=[h.x,h.y]; // he follows through where he is until someone catches it
   const rcv=chooseReceiver(tx,ty,thrower,T);
@@ -2376,7 +2390,9 @@ function doCatch(e,f,label){
   // give-and-go: after a short swing or dump the thrower sometimes takes off up the live side for the return
   if(thrEnt!==e&&thrEnt.lane==='H'&&dist(e.x,e.y,f.fx,f.fy)<18&&e.x-f.fx<9&&Math.random()<.35)giveGo(thrEnt);
   for(const d of G.def)d.state=d.idx===e.idx?'mark':'guard';
-  if(G.oppBall)G.demoTimer=Math.max(G.demoTimer,beaten()?rand(.25,.5):rand(DTUNE.hd[0],DTUNE.hd[1])); // their new thrower squares up and looks before he throws (or attacks the open field at once)
+  // their new thrower squares up and looks before he throws, or, with your line beaten, attacks the open field at once
+  // (the timer still holds what was left of his last look, so a beaten catch replaces it rather than waiting it out)
+  if(G.oppBall)G.demoTimer=beaten()?rand(.25,.5):Math.max(G.demoTimer,rand(DTUNE.hd[0],DTUNE.hd[1]));
 }
 function goal(e,thrEnt,toe){
   G.holder=e.idx;e.state='holder';G.flight=null;
@@ -2489,19 +2505,21 @@ function theirThrow(){
   const h=G.off[G.holder];if(!h)return;
   const thr=h.p.thr,st=stallNum(),press=G.dset?G.dset.press:2;
   const read=clamp(.5+(thr-5)*.08+.08*diffL(),.15,1);
-  const pbBase=clamp(.5-thr*.035,.1,.5),markK=markBlockK()*markCallK(thr);
+  const pbBase=clamp(.5-thr*.035,.1,.5),markK=markBlockK()*markCallK(h);
   const opts=[];
   for(const e of G.off){
     if(e.idx===G.holder||e.state==='chase')continue;
     if(dist(e.x,e.y,h.x,h.y)<4)continue;
     const{ax,ay,huck}=leadSpot(h,e),len=dist(h.x,h.y,ax,ay);
     if(len>(huck?huckRange(thr):flatRange(thr))+2)continue;
-    const inWedge=G.markerSet&&Math.abs(angDiff(Math.atan2(ay-h.y,ax-h.x),G.markAng))<wedgeOf();
+    const inWedge=G.markerSet&&Math.abs(angDiff(Math.atan2(ay-h.y,ax-h.x),G.markAng))<wedgeOf(h);
     const gain=ax-h.x,dy=ay-h.y;
     opts.push({e,ax,ay,huck,inWedge,kind:huck?'huck':gain<-1.5?'dump':Math.abs(gain)<=4&&Math.abs(dy)>=6?'swing':'up',
       dv:spotVal(ax,ay)-spotVal(h.x,h.y),o:1-(1-clamp(openCached(e)+(Math.random()-.5)*(1-read)*.3,0,1))*(1-(huck?0:laneThreat(h,ax,ay,e)*clamp((read-.5)*2.2,0,1))), // a good reader sees the poacher; a weak one throws into him
       block:inWedge?pbBase*(G.fake>0?.2:1)*(huck?1.2:1)*zoneMarkK(thr,gain)*lerp(1,markK,read):0}); // a good reader knows how tight the mark is
   }
+  // your line beaten (out of the trap, or a break past a tight mark): he attacks the open field, every yard counts
+  if(beaten())for(const q of opts)q.attack=true;
   const c=throwChoice(opts,st,read,G.markerSet&&G.fakeCd<=0&&G.fake<=0&&Math.random()<FAKE_PROB[press]);
   if(c.act==='fake'){pivotFake();logEv('fake',{p:h.p.base});G.demoTimer=rand(.12,.22);return}
   if(c.act==='throw'){G.aiTo=c.opt.e;throwDisc(c.opt.huck?'huck':'flat',c.opt.ax,c.opt.ay,true);G.aiTo=null;G.demoTimer=rand(.5,1);return}
@@ -2526,7 +2544,7 @@ function throwChoice(opts,st,read,canFake){
   for(const q of opts){
     // what it gains, plus a fresh count (a stall is a turnover, so that's worth more and more as it climbs), plus a
     // fresh look after a dump
-    const v=gainVal(q.dv,q.kind==='huck')+.35*st*st+(q.kind==='dump'?DTUNE.dmp:q.kind==='swing'?DTUNE.sw:0);
+    const v=(q.attack?q.dv:gainVal(q.dv,q.kind==='huck'))+.35*st*st+(q.kind==='dump'?DTUNE.dmp:q.kind==='swing'?DTUNE.sw:0);
     const risk=1-(1-q.o)*(1-q.block),val=v*(1-risk)-risk*TO;
     if(val>bv){bv=val;best=q}
     const val0=v*(1-q.o)-q.o*TO; // what it'd be worth if the mark weren't there
@@ -2668,7 +2686,7 @@ const PBP_WHY={wind:"The wind's up.",rain:'Wet disc.','weak throwers':'Their thr
   pinned:"They're on the sideline.",'zone beaten':'The cup got carved up.','cutters open':'Their cutters are running free.',middle:"It's back in the middle.",
   tired:'Legs are going.','fresh legs':'Fresh legs.','strong thrower':'Big arm on the disc.','weak thrower':'Shaky arm on the disc.',
   breeze:"There's some breeze.",mix:'Something different to start.','new point':'New point.','decent throwers':'They can throw some.',
-  'no big arms':'No big arms out there.','decent thrower':'He can throw some.','no big arm':'No big arm on the disc.','save legs':'Save some legs.','legs back':'Legs are back.'};
+  'no big arms':'No big arms out there.','decent thrower':'He can throw some.','no big arm':'No big arm on the disc.','save legs':'Save some legs.','legs back':'Legs are back.','clog the lanes':'Clog the lanes.'};
 const PBP={
   pull:[(p)=>`${tag(p)} takes your pull and walks it up.`,(p)=>`Your pull. ${tag(p)} has it.`,(p)=>`${tag(p)} picks up the pull.`],
   pick:[(p,y)=>`${tag(p)} picks it up ${y} yards out.`,(p,y)=>`Their disc, ${y} yards from the end zone. ${tag(p)} checks it in.`,(p,y)=>`${tag(p)} has it ${y} out.`],
@@ -2831,7 +2849,7 @@ function startDefense(x,fromPull,y){
   };
   later(step,250);
 }
-// Advanced defense: their possession plays out on the field at 1.5x, and you make the calls live from the row along
+// Advanced defense: their possession plays out on the field at 1.25x, and you make the calls live from the row along
 // the bottom. The coach stays off and your calls carry from point to point. When their possession ends, the dead
 // time plays, then the result goes on the board (applyDefResult) and the row goes away.
 function startAdvDefense(x,fromPull,y){
@@ -2839,7 +2857,8 @@ function startAdvDefense(x,fromPull,y){
   beginDefPoint(x,fromPull,y);
   syncDctl();
 }
-const advSpeed=()=>G&&G.advPt&&G.oppBall&&!G.headless&&G.phase!=='over'?1.5:1;
+const ADV_SPEED=1.25; // a little quicker than real time, with time to read their throwers and change the calls
+const advSpeed=()=>G&&G.advPt&&G.oppBall&&!G.headless&&G.phase!=='over'?ADV_SPEED:1;
 const dctl=document.getElementById('dctl');
 let dctlKey='';
 function syncDctl(){
@@ -3555,7 +3574,7 @@ function drawHUD(){
   if(!touchUI||G.oppBall&&G.advPt)hud(W-10,0,0,CROP,()=>{
     rect(W-158,8,148,44,PAL.ink);rect(W-156,10,144,40,PAL.panel);
     {const L=G.look,lab=L.wx==='clear'?TOD_NAME[L.tod]:`${L.tod==='golden'?'DUSK':TOD_NAME[L.tod]} · ${WX_NAME[L.wx]}`;text(lab,W-146,26,lab.length>15?8:10,PAL.dim,'left',false)}
-    if(G.oppBall&&G.advPt)text('DEFENSE · 1.5X',W-146,42,11,PAL.gold,'left'); // their disc: no timeouts, the clock runs a bit quicker
+    if(G.oppBall&&G.advPt)text(`DEFENSE · ${ADV_SPEED}X`,W-146,42,11,PAL.gold,'left'); // their disc: no timeouts, the clock runs a bit quicker
     else text(`T  TIMEOUT x${G.timeouts}`,W-146,42,11,G.timeouts?PAL.chalk:PAL.dim,'left');
   });
   // notes along the bottom (on a touch screen, clear of the thumb buttons)
@@ -3632,8 +3651,8 @@ let loopErrors=0;
 function loop(now){
   // the first frame's timestamp can be a hair before the page's start time; never step backwards
   const dt=clamp((now-lastT)/1000,0,.05);lastT=now;
-  // advanced defense runs at 1.5x, in two steps so each stays small
-  try{if(G&&!G.paused){if(advSpeed()>1){update(dt*.75);update(dt*.75)}else update(dt)}render();updatePad();syncDctl()}
+  // advanced defense runs a little quicker, in two steps so each stays small
+  try{if(G&&!G.paused){const k=advSpeed();if(k>1){update(dt*k/2);update(dt*k/2)}else update(dt)}render();updatePad();syncDctl()}
   catch(err){if(loopErrors++<3)console.error(err)} // one bad frame must never freeze the game
   requestAnimationFrame(loop);
 }
@@ -3716,7 +3735,7 @@ function showHow(back){
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>The marker counts to ten. Throw before the stall. Around 6 your handler comes in for the dump and a cutter takes off deep, in case the dump is covered.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.5× and call the scheme, the force, the trap, poach and pressure yourself. Games go to 7.</li>
+        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.25× and call the scheme, the force, the trap, poach and pressure yourself. Pressure, the trap and the zone are gambles on their arms: a shaky thrower (the THR on the card of whoever has it) coughs it up, and a big arm breaks them and makes you pay. The poach clogs the lanes, most of all against shaky throwers. Games go to 7.</li>
         <li>Rosters have 14 players (a head coach program can buy more spots). Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire and slow down, so rotate.</li>
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
