@@ -529,6 +529,7 @@ function adaptDifficulty(won){
 }
 function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){
+  if(G&&G.headless)return;
   const a=audio();if(!a||muted)return;
   const t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);
@@ -552,7 +553,7 @@ const SFX={
 const input={mx:W/2,my:H/2,in:false,shift:false};
 function mouseWorld(){return{x:G.camX+input.mx/PPY,y:(input.my-FT)/SQ}}
 function canvasPoint(e){const r=cvs.getBoundingClientRect();input.mx=(e.clientX-r.left)*W/r.width;input.my=(e.clientY-r.top)*H/r.height}
-function canAim(){return G&&!G.demo&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild}
+function canAim(){return G&&!G.demo&&!G.oppBall&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild}
 // where a click right now would send the disc (clamped to this thrower's range), and whether it's a huck
 function mouseAim(huck){
   const h=G.off[G.holder],w=mouseWorld();
@@ -581,9 +582,9 @@ window.addEventListener('keydown',e=>{
   if(typing){if(e.key==='Enter'){const b=ui.querySelector('[data-primary]');if(b&&!b.disabled){e.preventDefault();b.click()}}return}
   const k=e.key.toLowerCase();
   if(k===' '&&ringLive()&&!ui.firstElementChild){e.preventDefault();ringPress();return}
-  if(k===' '&&G&&!G.demo&&!G.paused&&!ui.firstElementChild){e.preventDefault();pivotFake();return}
+  if(k===' '&&G&&!G.demo&&!G.oppBall&&!G.paused&&!ui.firstElementChild){e.preventDefault();pivotFake();return}
   if(k==='t'){callTimeout();return}
-  if((k==='q'||k==='e')&&G&&!G.demo&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
+  if((k==='q'||k==='e')&&G&&!G.demo&&!G.oppBall&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
     const want=k==='q'?-1:1;G.lean=G.lean===want?0:want;beep(G.lean?520:380,.04,'square',.02);return}
   if(k==='m'){muted=!muted;SET.muted=muted;saveSettings();flashNote(muted?'Sound off':'Sound on');return}
   if((k==='escape'||k==='p')&&G&&!G.demo&&G.phase!=='over'&&G.phase!=='idle'){e.preventDefault();togglePause();return}
@@ -717,8 +718,9 @@ function effective(b,en,boost){
   return Object.assign({},b,{spd:adj(b.spd*f),jmp:adj(b.jmp*f),def:adj(b.def*f),hnd:adj(b.hnd*g),thr:adj(b.thr*h),base:b});
 }
 function mkEnt(b,side,idx,meId){
-  const p=effective(b,G.en[b.id],side==='def'?oppBoost(diffL()):0);
-  return{p,side,idx,x:0,y:0,vx:0,vy:0,tx:0,ty:0,state:'stack',timer:0,hist:[],bite:0,chaseDelay:0,anim:Math.random()*4,face:1,
+  const mineE=side===(G.oppBall?'def':'off'); // on a defense point their line takes the offense slots
+  const p=effective(b,G.en[b.id],mineE?0:oppBoost(diffL()));
+  return{p,side,mine:mineE,idx,x:0,y:0,vx:0,vy:0,tx:0,ty:0,state:'stack',timer:0,hist:[],bite:0,chaseDelay:0,anim:Math.random()*4,face:1,
     speed:6+p.spd*.38,slot:0,lane:p.pos==='H'?'H':'C',isMe:!!meId&&p.id===meId};
 }
 // ---------------------------------------------------------------- where and when: the field's view, the time of
@@ -774,13 +776,19 @@ function newMatch(o){
   return G;
 }
 function buildEnts(){
-  G.off=G.myLine.map((p,i)=>mkEnt(p,'off',i,G.meId));
-  // their best defender takes our best player
-  const oppSorted=G.oppLine.slice().sort((a,b)=>ovr(b)-ovr(a));
-  const ourOrder=G.myLine.map((p,i)=>i).sort((a,b)=>ovr(G.myLine[b])-ovr(G.myLine[a]));
+  // the team with the disc plays the offense slots: you, except on a defense point (G.oppBall)
+  const O=G.oppBall?G.oppLine:G.myLine,D=G.oppBall?G.myLine:G.oppLine;
+  G.off=O.map((p,i)=>mkEnt(p,'off',i,G.oppBall?null:G.meId));
+  // the defense's best player takes the offense's best
+  const dSorted=D.slice().sort((a,b)=>ovr(b)-ovr(a));
+  const oOrder=O.map((p,i)=>i).sort((a,b)=>ovr(O[b])-ovr(O[a]));
   G.def=new Array(7);
-  ourOrder.forEach((oi,k)=>{G.def[oi]=mkEnt(oppSorted[k],'def',oi)});
+  oOrder.forEach((oi,k)=>{G.def[oi]=mkEnt(dSorted[k],'def',oi,G.oppBall?G.meId:null)});
 }
+// whose team an entity is on, whichever side of the ball it's playing
+const mine=e=>!!e&&!!e.mine;
+const entCol=e=>mine(e)?G.meCol:G.oppCol;
+const teamOf=e=>mine(e)?G.me.team:G.opp.team;
 // The coach's line: O-line favors throwers and cutters, D-line favors defenders, and tired legs sit.
 function coachPick(ro,kind){
   const en=p=>(G.en[p.id]??100)/100;
@@ -816,9 +824,10 @@ function endPointFatigue(){
   for(const id of Object.keys(G.hurt))if(--G.hurt[id]<=0)delete G.hurt[id];
   G.load=0;
 }
+let FORCE_INJ=false; // tests only
 function maybeInjury(e,chance){
-  if(G.demo||!e||Math.random()>chance)return;
-  const mine=e.side==='off',ro=mine?G.me.ro:G.opp.ro,line=mine?G.myLine:G.oppLine,hurtP=e.p.base;
+  if(G.demo||!e||Math.random()>(FORCE_INJ?1:chance))return;
+  const mine=!!e.mine,ro=mine?G.me.ro:G.opp.ro,line=mine?G.myLine:G.oppLine,hurtP=e.p.base;
   const onIds=new Set(line.map(p=>p.id));
   const bench=ro.filter(p=>!onIds.has(p.id)&&!G.hurt[p.id]);
   if(!bench.length||line.indexOf(hurtP)<0)return;
@@ -826,15 +835,15 @@ function maybeInjury(e,chance){
   const sub=bench.sort((a,b)=>sc(b)-sc(a))[0];
   G.hurt[hurtP.id]=2;G.en[hurtP.id]=Math.max(0,G.en[hurtP.id]-25);
   line[line.indexOf(hurtP)]=sub;
-  e.p=effective(sub,G.en[sub.id],e.side==='def'?oppBoost(diffL()):0);e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
+  e.p=effective(sub,G.en[sub.id],mine?0:oppBoost(diffL()));e.speed=6+e.p.spd*.38;e.isMe=!!G.meId&&sub.id===G.meId;
   G.pp[sub.id]=(G.pp[sub.id]||0)+1;
   toast(hurtP.id===G.meId?`You're shaken up. ${pname(sub)} subs in for you.`:`Injury sub (${mine?G.me.team.abbr:G.opp.team.abbr}): ${pname(sub)} in for ${pname(hurtP)}`);
 }
-function toast(s){if(!G||G.demo)return;G.toasts.push({s,t:3.4});if(G.toasts.length>3)G.toasts.shift()}
+function toast(s){if(!G||G.demo||G.headless)return;G.toasts.push({s,t:3.4});if(G.toasts.length>3)G.toasts.shift()}
 function clearTimers(){if(G)for(const t of G.timers)clearTimeout(t)}
 function later(fn,ms){const t=setTimeout(fn,ms);G.timers.push(t);return t}
 
-function banner(text,sub,col,dur,y){if(G.demo)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2,y}}
+function banner(text,sub,col,dur,y){if(G.demo||G.headless)return;G.banner={text,sub:sub||'',col:col||PAL.chalk,t:dur||1.2,d:dur||1.2,y}}
 const stallSec=()=>.85*(1-.05*Math.max(0,diffL()-1)); // a second-ish per count, quicker on Doom and Edward's Despair
 function stallNum(){return G.stallT>0?Math.min(10,Math.floor(G.stallT/stallSec())+1):0}
 const flatRange=t=>34+t*1.1;
@@ -899,9 +908,9 @@ function slotPos(e){
 function setupPossession(x,y,label){
   G.flight=null;
   // their call for the point: person, or (more often in wind and rain) a zone
-  if(G.demo||G.schemePt!==G.pointNo||!G.dScheme){G.schemePt=G.pointNo;G.dScheme=pickScheme()}
+  if(!G.oppBall&&(G.demo||G.schemePt!==G.pointNo||!G.dScheme)){G.schemePt=G.pointNo;G.dScheme=pickScheme()}
   // against a zone the team runs its zone offense; otherwise the game's style on O-line points, else Vertical
-  G.style=G.dScheme==='zone'?'zoneO':!G.demo&&G.pointKind==='O'&&STYLES.includes(G.styleChoice)?G.styleChoice:'vert';
+  G.style=G.dScheme==='zone'?'zoneO':!G.demo&&!G.oppBall&&G.pointKind==='O'&&STYLES.includes(G.styleChoice)?G.styleChoice:'vert';
   for(const e of G.off){e.cutSide=null;e.stay=null}G.seamT=0;
   const hs=styleRoles(STYLE_HANDLERS[G.style]);
   let h=hs[0]||G.off[0];
@@ -929,7 +938,7 @@ function setupPossession(x,y,label){
   G.phase='ready';G.readyT=1.0;G.stallT=0;G.markerSet=false;G.settle=0;G.resetCut=false;G.ditch=-1;G.fake=0;G.lean=0;G.huckArm=false;
   G.disc.x=x;G.disc.y=y;G.disc.z=1.1;
   G.camX=camFor(x,false);
-  if(label)banner(label,G.dScheme==='zone'?"THEY'RE IN A ZONE · ZONE O":'',PAL.sea,G.dScheme==='zone'?1.6:1.0);
+  if(label)banner(label,G.dScheme==='zone'?(G.oppBall?'YOUR ZONE':"THEY'RE IN A ZONE · ZONE O"):'',PAL.sea,G.dScheme==='zone'?1.6:1.0);
 }
 
 function nextPoint(){
@@ -1800,7 +1809,7 @@ function pivotFake(){
 }
 function throwDisc(type,ax,ay,ai){
   if(!G||G.phase!=='live'||G.settle>0||G.holder<0)return false;
-  if(G.demo&&!ai)return false;
+  if((G.demo||G.oppBall)&&!ai)return false;
   const h=G.off[G.holder],thr=h.p.thr;
   let dx=ax-h.x,dy=ay-h.y,d=Math.hypot(dx,dy);
   if(d<2.5)return false;
@@ -2056,7 +2065,7 @@ function predictContact(f,e){
 }
 let RING_REACH=.35; // he reaches out for it a little before his feet get there
 function ringCheck(f){
-  if(!G.ringOn||G.demo||f.ring!==undefined||f.rcv<0)return;
+  if(!G.ringOn||G.demo||G.oppBall||f.ring!==undefined||f.rcv<0)return;
   const e=G.off[f.rcv];if(!e)return;
   const tc=predictContact(f,e);if(tc-f.t>RING_LEAD)return;
   f.ring=null; // decided once per throw
@@ -2127,13 +2136,13 @@ function doCatch(e,f,label){
   const thrEnt=G.off[f.thrower];
   G.flight=null;resetChases();
   if(e.y<0||e.y>FW||e.x>FL||e.x<0){turnover({label:'OUT',x:clamp(e.x,0,FL),y:clamp(e.y,0,FW),kind:'out',f,recv:e});return}
-  if(e.x>=90&&!endZoneHands(e.p,G.me.team)){turnover({label:'DROP',x:G.disc.x,y:G.disc.y,kind:'drop',recv:e,f});return}
+  if(e.x>=90&&(!endZoneHands(e.p,teamOf(e))||G.oppBall&&sammyHolds())){turnover({label:'DROP',x:G.disc.x,y:G.disc.y,kind:'drop',recv:e,f});return}
   if(label==='LAYOUT!')act(e,'layout',{dir:diveDir(e,G.disc.x)});
   else if(label==='TOE'){faceTo(e,G.disc.x);act(e,'toe');fx('toe',90,e.y,0);fx('dust',90,e.y,0)} // toes on the line, reaching back
   else{faceTo(e,thrEnt.x);act(e,label==='SKYED!'?'sky':'catch')} // hands toward where it came from
   fx('pop',G.disc.x,G.disc.y,G.disc.z);
   SFX.catch();
-  if(!G.demo){G.stats[thrEnt.p.id].c++;G.stats[e.p.id].ct++}
+  if(!G.demo&&!G.oppBall){G.stats[thrEnt.p.id].c++;G.stats[e.p.id].ct++}
   if(e.x>=90){goal(e,thrEnt,label==='TOE');return}
   if(label)banner(label,'',PAL.gold,.9);
   G.holder=e.idx;e.state='holder';e.vx*=.35;e.vy*=.35;
@@ -2155,6 +2164,13 @@ function doCatch(e,f,label){
 function goal(e,thrEnt,toe){
   G.holder=e.idx;e.state='holder';G.flight=null;
   if(G.demo){banner('POINT!',`${e.p.last} from ${thrEnt.p.last}`,PAL.gold,1.6);G.phase='dead';G.deadT=1.8;G.after=()=>setupPossession(rand(20,40),rand(8,32),'');return}
+  if(G.oppBall){ // their point: it's put on the board when the defense point is over (applyDefResult)
+    SFX.turn();
+    banner(`POINT ${G.opp.team.abbr}`,toe?`${pname(e.p)} toes it in, from ${pname(thrEnt.p)}`:`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.red,1.8);
+    G.phase='dead';G.deadT=2.0;
+    defEnd({scored:true,kind:'goal',by:null,scorer:e.p.base,assist:thrEnt.p.base,x:20,y:20});
+    return;
+  }
   G.score[0]++;G.stats[e.p.id].g++;G.stats[thrEnt.p.id].a++;
   SFX.score();
   banner('POINT!',toe?`${pname(e.p)} toes it in, from ${pname(thrEnt.p)}`:`${pname(e.p)} from ${pname(thrEnt.p)}`,PAL.gold,1.8);
@@ -2180,7 +2196,7 @@ function turnover(o){
   SFX.turn();G.lastTO=o.label;G.toCount=(G.toCount||0)+1;
   const z0=G.disc.z||0;
   banner(o.label,o.sub||subs[o.kind]||'',PAL.red,1.4);
-  if(!G.demo){
+  if(!G.demo&&!G.oppBall){
     const st=G.stats;
     if(o.kind==='drop'&&o.recv)st[o.recv.p.id].to++;
     else if(o.thrower)st[o.thrower.p.id].to++;
@@ -2190,7 +2206,12 @@ function turnover(o){
   turnoverFx(o,z0);
   G.phase='dead';G.deadT=1.5;
   const x=o.x;
-  G.after=G.demo?()=>setupPossession(rand(22,40),rand(8,32),''):()=>startDefense(clamp(x,20,90),false);
+  if(G.oppBall){ // you've got it back: from your end, the spot mirrors
+    const by=o.by&&mine(o.by)?o.by.p.base:null;
+    defEnd({scored:false,kind:o.kind,by,scorer:null,assist:null,x:clamp(FL-x,20,90),y:clamp(o.y,.5,39.5)});
+    return;
+  }
+  G.after=G.demo?()=>setupPossession(rand(22,40),rand(8,32),''):()=>startDefense(clamp(x,20,90),false,o.y);
 }
 function stallOut(){
   const h=G.off[G.holder];
@@ -2213,24 +2234,25 @@ function liveLogic(dt){
     if(dump){dump.state='cut';dump.timer=1.3;dump.tx=clamp(G.anchor.x-rand(2.5,4),.5,107);dump.ty=clamp(G.anchor.y+G.os*rand(5,8),1.5,38.5)}
     lastDitchDeep();
   }
-  if(G.demo&&G.settle<=0){
-    G.demoTimer-=dt;
-    if(G.demoTimer<=0){
-      const h=G.off[G.holder];let best=null,bs=-1e9;
-      for(const e of G.off){
-        if(e.idx===G.holder)continue;
-        const o=openness(e),dd=dist(e.x,e.y,h.x,h.y);
-        if(dd>50||dd<5)continue;
-        const fwd=e.x-h.x;
-        if(fwd<0&&stallNum()<6)continue; // dump only when the stall is getting up
-        const sc=-o*6+fwd*.05;
-        if(sc>bs){bs=sc;best=e;best.open=o}
-      }
-      // wait for someone to get open, unless the stall is getting high
-      if(best&&(catchPct(best.open)>=70||stallNum()>=8)){const{ax,ay,huck}=leadSpot(h,best);throwDisc(huck?'huck':'flat',ax,ay,true);G.demoTimer=rand(.9,1.8)}
-      else G.demoTimer=.2;
-    }
+  if((G.demo||G.oppBall)&&G.settle<=0)autoThrow(dt);
+}
+// The thrower when you don't have the disc: the title-screen demo, and their team on a defense point.
+function autoThrow(dt){
+  G.demoTimer-=dt;
+  if(G.demoTimer>0)return;
+  const h=G.off[G.holder];let best=null,bs=-1e9;
+  for(const e of G.off){
+    if(e.idx===G.holder)continue;
+    const o=openness(e),dd=dist(e.x,e.y,h.x,h.y);
+    if(dd>50||dd<5)continue;
+    const fwd=e.x-h.x;
+    if(fwd<0&&stallNum()<6)continue; // dump only when the stall is getting up
+    const sc=-o*6+fwd*.05;
+    if(sc>bs){bs=sc;best=e;best.open=o}
   }
+  // wait for someone to get open, unless the stall is getting high
+  if(best&&(catchPct(best.open)>=70||stallNum()>=8)){const{ax,ay,huck}=leadSpot(h,best);throwDisc(huck?'huck':'flat',ax,ay,true);G.demoTimer=rand(.9,1.8)}
+  else G.demoTimer=.2;
 }
 // High stall: while the dump comes in behind, one cutter always takes off deep as the last-ditch option in case
 // the dump is covered. A cutter already on a deep cut counts; otherwise it's the one best placed to beat his man
@@ -2261,7 +2283,7 @@ function update(dt){
   const ph=G.phase;
   if(G.fake>0)G.fake-=dt;if(G.fakeCd>0)G.fakeCd-=dt;
   if(ph==='ready'){G.readyT-=dt;if(G.readyT<=0)G.phase='live'}
-  if(!G.demo&&(ph==='live'||ph==='flight'))G.load+=dt*.5;
+  if(!G.demo&&!G.oppBall&&(ph==='live'||ph==='flight'))G.load+=dt*.5; // a defense point adds a flat load instead
   for(const t of G.toasts)t.t-=dt;G.toasts=G.toasts.filter(t=>t.t>0);
   if(ph==='ready'||ph==='live'||ph==='flight'||ph==='dead'){
     for(const o of G.off){o.hist.push([G.t,o.x,o.y]);while(o.hist.length>2&&o.hist[0][0]<G.t-1.2)o.hist.shift()}
@@ -2286,7 +2308,7 @@ function update(dt){
     if(G.phase==='flight')updateFlight(dt);
     if(G.holder>=0){
       const h=G.off[G.holder];
-      if(G.phase==='live'&&!G.demo&&input.in){const w=mouseWorld();h.face=w.x>=h.x?1:-1}
+      if(G.phase==='live'&&!G.demo&&!G.oppBall&&input.in){const w=mouseWorld();h.face=w.x>=h.x?1:-1}
       G.disc.x=h.x+h.face*.55;G.disc.y=h.y;G.disc.z=1.1;
     }
   }
@@ -2299,7 +2321,52 @@ function update(dt){
 function camFor(x,air){return clamp(x-(air?30:touchUI?20:16),touchUI?-12:-4,FL+4-VIEW)}
 
 // ---------------------------------------------------------------- defense (simulated, like the other side of the ball in classic arcade football)
-function startDefense(x,fromPull){
+// ---------------------------------------------------------------- defense points
+// Their offense plays out in the same engine: their line takes the offense slots (G.oppBall), attacking right
+// as every offense does, so a spot x yards along the field from your end is 110-x from theirs.
+function beginDefPoint(x,fromPull,y){
+  if(!G.oppBall)G.theirScheme=G.dScheme; // their call for the point, kept for when you get it back
+  G.oppBall=true;G.defRes=null;G.after=null;G.defT0=G.t;
+  buildEnts();
+  G.dScheme=(G.dset&&G.dset.scheme)||'person';
+  G.demoTimer=rand(.6,1.2);
+  setupPossession(FL-x,fromPull?rand(8,32):clamp(y??20,2,38),fromPull?`${G.opp.team.abbr} RECEIVE`:`${G.opp.team.abbr} BALL`);
+}
+// their possession is over (a goal, or you got it back); the result is put on the board by applyDefResult
+function defEnd(res){
+  res.len=G.t-(G.defT0||0);
+  G.defRes=res;
+  if(!G.headless)G.after=()=>applyDefResult(res);
+}
+// The whole point out of sight: drawing and sound off, a fixed small step, until their possession ends.
+function simDefPoint(x,fromPull,y){
+  const prev=G.headless;G.headless=true;
+  try{
+    beginDefPoint(x,fromPull,y);
+    const t0=G.t;
+    while(!G.defRes){
+      if(G.t-t0>240){ // a safety cap: it never gets here in practice
+        if(G.holder>=0&&G.phase==='live')stallOut();
+        else defEnd({scored:false,kind:'turf',by:null,scorer:null,assist:null,x:clamp(FL-G.disc.x,20,90),y:clamp(G.disc.y,.5,39.5)});
+        G.defRes.cap=true;break;
+      }
+      update(1/60);
+    }
+  }finally{G.headless=prev}
+  return G.defRes;
+}
+function applyDefResult(res){
+  if(!res||res.applied)return;
+  res.applied=true;G.after=null;G.defRes=null;
+  G.load+=7;
+  G.oppBall=false;
+  if(G.theirScheme)G.dScheme=G.theirScheme;
+  if(res.scored){G.score[1]++;G.nextReceiver=0;afterPoint();return}
+  if(res.by&&G.stats[res.by.id])G.stats[res.by.id].d++;
+  buildEnts();
+  setupPossession(res.x,res.y,'YOUR DISC');
+}
+function startDefense(x,fromPull,y){
   if(G.demo)return;
   G.phase='defense';G.holder=-1;
   const yds=Math.round(x-20);
@@ -2674,7 +2741,7 @@ function pickDance(){const ks=Object.keys(DANCES).filter(k=>k!==lastDance);retur
 function dancePose(A){const D=DANCES[A.v]||DANCES.disco,f=D.f[Math.floor(A.t/D.beat)%D.f.length];return{...f,hand:D.hand}}
 // a layout goes the way he's running (or at the disc if he's barely moving)
 function diveDir(e,x){return Math.abs(e.vx)>.5?Math.sign(e.vx):x>=e.x?1:-1}
-function fx(kind,x,y,z,o){(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95,grade:1.1,smoke:1.3,feather:1.6,poof:.45,spark:.6}[kind]||.3,s:Math.random()},o||{}))}
+function fx(kind,x,y,z,o){if(G.headless)return;(G.fx=G.fx||[]).push(Object.assign({kind,x,y,z:z||0,t:0,d:{pop:.22,hit:.34,dust:.5,call:1,toe:.7,note:.95,grade:1.1,smoke:1.3,feather:1.6,poof:.45,spark:.6}[kind]||.3,s:Math.random()},o||{}))}
 function faceTo(e,x){if(e&&Math.abs(x-e.x)>.05)e.face=x>e.x?1:-1}
 function looseDisc(x,y,z,ux,uy,sp,up){G.disc.x=x;G.disc.y=y;G.disc.z=Math.max(0,z);G.loose={vx:ux*sp,vy:uy*sp,vz:up}}
 function turnoverFx(o,z0){
@@ -2851,7 +2918,7 @@ function drawLegends(){
     }else if(A.v==='rocket'&&t>=.55){
       const a=t<1.25?0:280*(t-1.25)**2+30*(t-1.25),jx=t<1.25?Math.round(Math.sin(t*70)):0,bx=X+jx,by=Y-2-a; // by: the bottom of the rocket
       if(by<-60)continue;
-      const col=e.side==='off'?G.meCol:G.oppCol;
+      const col=entCol(e);
       if(t>.95){const fl=Math.floor(t*24)%2,len=t<1.25?6:16+fl*6;rect(bx-4,by,8,len*.5,PAL.gold);rect(bx-3,by+len*.5,6,len*.35,PAL.sunset);rect(bx-2,by+len*.85,4,len*.3,PAL.red)}
       rect(bx-5,by-30,10,26,PAL.chalk);rect(bx-5,by-16,10,4,col.j);                           // body and a team stripe
       rect(bx-4,by-34,8,4,PAL.red);rect(bx-3,by-37,6,3,PAL.red);rect(bx-1,by-39,2,2,PAL.red);  // nose cone
@@ -2957,7 +3024,7 @@ function drawDisc(){
   if(G.flight){const sp=Math.floor(G.t*30)%2;rect(X-3+sp*4,Z,2,1,'#c6c2b2')}
 }
 function drawGroundLayer(){
-  if(!(G.phase==='live'||G.phase==='ready')||G.demo)return;
+  if(!(G.phase==='live'||G.phase==='ready')||G.demo||G.oppBall)return;
   for(const e of G.off){
     if(e.idx===G.holder)continue;
     const o=openCached(e),c=openColor(o);
@@ -3023,7 +3090,7 @@ function aimReadout(s,c,warn){
 // The teammate your aim would send gets a white ring around his dot.
 function dot(X,Y,c){rect(X-1,Y-3,3,1,c);rect(X-2,Y-2,5,1,c);rect(X-3,Y-1,7,3,c);rect(X-2,Y+2,5,1,c);rect(X-1,Y+3,3,1,c)}
 function drawOpenDots(){
-  if(!(G.phase==='live'||G.phase==='ready')||G.demo||G.holder<0)return;
+  if(!(G.phase==='live'||G.phase==='ready')||G.demo||G.oppBall||G.holder<0)return;
   const k=PHONE?1.6:1;
   for(const e of G.off){
     if(e.idx===G.holder)continue;
@@ -3139,7 +3206,7 @@ function drawWeatherAir(){
 }
 function renderScene(){
   drawSky();drawField();drawWeatherGround();drawGroundLayer();
-  const ents=G.off.map(e=>[e,G.meCol]).concat(G.def.map(e=>[e,G.oppCol]));
+  const ents=G.off.concat(G.def).map(e=>[e,entCol(e)]);
   ents.sort((a,b)=>a[0].y-b[0].y);
   for(const[e,c]of ents)drawPlayer(e,c);
   if(G.phase!=='defense'&&G.phase!=='wait'&&G.phase!=='idle')drawDisc();
@@ -4204,6 +4271,8 @@ function boot(data){
 }
 window.claude?.hot?.snapshot?.(()=>({coach:loadCoach()}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__huck={get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
+window.__huck={beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
+  endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},
+  get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},simDefense:(x,f,sc)=>simDefense(x,f,sc),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
 </script>
