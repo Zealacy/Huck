@@ -66,6 +66,15 @@ This change makes defense points real. Their offense plays out in the same field
   - Thrower quality scales with their thrower's `thr` rating and the difficulty.
 - **Difficulty.** Today the difficulty makes your offense harder in several places (`diffL()`): the other team's ratings (`oppBoost`), stall speed, your throw accuracy, the mark's point-block chance and your receivers' drops. On a defense point those levers must favor them instead of you: their ratings stay boosted; their throws are not penalized; your mark's block chance and their drop rate drop as difficulty rises. Stall speed stays normal on defense (builder's call whether a tiny effect helps the tune).
 - **Balance target.** Measure with a headless harness over many simulated defense points per difficulty, from a pull and from typical turnover spots, against typical lines. Their scoring rate should land near today's: about 53% on Normal, 64% on Hard, 76% on Doom and 94% on Edward's Despair, with Easy below Normal, and starting field position mattering as it does now. Dynamic follows its level. Tune the auto-thrower, the difficulty levers on defense and the control effects to get there.
+- **Advanced mode versus the coach** (*decided: a modest edge for good coaching*). The targets above are for the built-in coach's calls, and simulated mode runs exactly that coach. In advanced mode:
+  - A player who reads the field well can push their scoring about 5 points below the coach on Normal (about 53% down to about 48%). The edge is smaller on harder difficulties, so Edward's Despair stays brutal.
+  - Bad calls (a heavy poach against strong throwers, a trap they keep swinging through, max pressure on a tired line) do worse than the coach.
+  - No single setting is best everywhere: every control has a cost the offense can exploit.
+
+  The harness measures three policies in advanced mode:
+  - the coach's calls (must hit the targets);
+  - the middle values left alone (should do a little worse than the coach);
+  - a scripted attentive coach that makes the best situational call each time (should land about 5 points better than the coach on Normal and less on higher difficulties).
 - **Line strength** (*builder's-call guidance, settled in review*). A stronger D-line should still cut their scoring by about as much as it does today: in the old model one point of rating gap between their offense and your defense moved their scoring by about 7.5 points. Measure the slope with strong and weak lines (quick-game rosters, and head coach programs from a weak first year to a strong later one) and tune defender effects until it's in that range, so developing defenders still pays off.
 - **The rest of the game** (*my call, settled in review*). The per-drive scoring rate is the hard target. Three side effects are kept close to today:
   - **Fatigue:** a defense point adds the same flat load it does today (`G.load+=7`), not load by live time, so long drives don't wear lines out faster than before. Pressure's extra fatigue comes on top of this.
