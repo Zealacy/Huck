@@ -387,7 +387,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 47.2 · Dec 9';
+const VERSION='Version 48 · Dec 10';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -643,7 +643,6 @@ window.addEventListener('keydown',e=>{
   if(k==='m'){muted=!muted;SET.muted=muted;saveSettings();flashNote(muted?'Sound off':'Sound on');return}
   if((k==='escape'||k==='p')&&G&&!G.demo&&G.phase!=='over'&&G.phase!=='idle'){e.preventDefault();togglePause();return}
   if(k==='enter'){const b=ui.querySelector('[data-primary]');if(b&&!b.disabled){e.preventDefault();b.click()}return}
-  if(k==='1'||k==='2'){const b=ui.querySelector(`[data-key="${k}"]`);if(b&&!b.disabled&&!b.closest('[hidden]')){e.preventDefault();b.click()}}
   if(k==='arrowleft'||k==='arrowright'){const b=ui.querySelector(k==='arrowleft'?'[data-prev]':'[data-next]');if(b){e.preventDefault();b.click()}}
 });
 window.addEventListener('keyup',e=>{if(e.key==='Shift')input.shift=false});
@@ -3689,6 +3688,7 @@ function showHow(back){
         <span class="kbd keep">&lt; &gt;</span><span>Curve the next throw left or right. Tap again for straight; it resets after every throw. The disc really flies the curve, so you can bend it around the red wedge or a defender in the lane, but anyone on the bow can get a hand on it.</span>
         <span class="kbd keep">FAKE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
         <span class="kbd keep">TIMEOUT</span><span>Top right, while you hold the disc. Two per game. Your line gets some energy back.</span>
+        <span class="kbd keep">DEFENSE</span><span>Advanced defense, while they have the disc: tap the row along the bottom for Person or Zone, the force and the trap, and − / + for poach and pressure.</span>
         <span class="kbd keep">II</span><span>Pause. Sound on or off is in the pause menu.</span>`:`
         <span class="kbd">MOUSE</span><span>Aim. The dotted line shows the flight, the circle shows how accurate this thrower is (worse throwers have bigger circles), and the white ring marks who will go get it.</span>
         <span class="kbd">CLICK</span><span>Flat throw. Fast and accurate, shorter range. Long ones have a little arc, so a defender in the middle can't reach them.</span>
@@ -3696,6 +3696,7 @@ function showHow(back){
         <span class="kbd">Q / E</span><span>Curve the next throw left or right. Press again to go back to straight; it resets after every throw. The disc really flies the curve and still lands where you aim, so you can bend it around the red wedge (a point-block is much less likely) or around a defender standing in the lane. The cost: a slightly slower, less accurate throw, and anyone standing on the bow can get a hand on it.</span>
         <span class="kbd">SPACE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
         <span class="kbd">T</span><span>Timeout while you hold the disc. Two per game. Your line gets some energy back.</span>
+        <span class="kbd">1 2 F R</span><span>Advanced defense, while they have the disc: Person or Zone, the next force, the sideline trap on or off. <span class="kbd">[ ]</span> less or more poach, <span class="kbd">- =</span> less or more pressure. Or click the row along the bottom.</span>
         <span class="kbd">ESC</span><span>Pause.</span>
         <span class="kbd">M</span><span>Sound on or off.</span>`}
       </div>
@@ -3710,11 +3711,11 @@ function showHow(back){
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>The marker counts to ten. Throw before the stall. Around 6 your handler comes in for the dump and a cutter takes off deep, in case the dump is covered.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>Lose the disc and your line plays defense. Call Person or Zone and watch it play out. Games go to 7.</li>
+        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.5× and call the scheme, the force, the trap, poach and pressure yourself. Games go to 7.</li>
         <li>Rosters have 14 players (a head coach program can buy more spots). Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire and slow down, so rotate.</li>
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
-        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, offense and sound. Quick games pick their difficulty before the game. The difficulty is locked once a game starts.</li>
+        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, the catch ring, Advanced defense, offense and sound. Quick games pick their difficulty, the catch ring and Advanced defense before the game. The difficulty is locked once a game starts.</li>
       </ul>
     </div>
     <div class="row end actions"><button class="btn" id="back" data-primary>Got it <span class="kbd">Enter</span></button></div>
@@ -3762,13 +3763,16 @@ function quickDiffPicker(el){
   const d=SET.diff;
   const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',doom:'Much harder than Hard.',despair:'Borderline impossible.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
   el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>
-    <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">Time contested catches yourself.</span></div>`;
+    <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">Time contested catches yourself.</span></div>
+    <div class="row qdiff"><span class="small">Advanced defense</span><button class="btn small alt" id="qadv" aria-pressed="${SET.advD}">${SET.advD?'On':'Off'}</button><span class="small dim">Watch your D-line and make its calls.</span></div>`;
   el.querySelectorAll('[data-qdiff]').forEach(b=>b.addEventListener('click',()=>{
     if(G.phase!=='idle')return; // only before the game
     SET.diff=b.dataset.qdiff;saveSettings();G.diff=diffFrom(setOf(false));SFX.click();quickDiffPicker(el);
   }));
   const qr=el.querySelector('#qring');
   if(qr)qr.addEventListener('click',()=>{if(G.phase!=='idle')return;SET.ring=!SET.ring;saveSettings();G.ringOn=SET.ring;SFX.click();quickDiffPicker(el)});
+  const qa=el.querySelector('#qadv');
+  if(qa)qa.addEventListener('click',()=>{if(G.phase!=='idle')return;SET.advD=!SET.advD;saveSettings();SFX.click();quickDiffPicker(el)});
 }
 function quickPregame(myId,oppId){
   const me={team:TEAM(myId),ro:quickTeam(myId).ro},opp={team:TEAM(oppId),ro:quickTeam(oppId).ro};
@@ -4194,6 +4198,8 @@ function showSettings(back){
       <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
     <section class="setrow"><div class="row between"><h3>Catch ring</h3><button class="btn alt small" id="sring" aria-pressed="${!!S.ring}">${onoff(S.ring)}</button></div>
       <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc. Miss it (early, late, or not at all) and he'll usually lose it. Off: his ratings decide on their own.</p></section>
+    <section class="setrow"><div class="row between"><h3>Advanced defense</h3><button class="btn alt small" id="sadv" aria-pressed="${!!S.advD}">${onoff(S.advD)}</button></div>
+      <p class="small dim">On: watch your D-line play defense and change its calls live: the scheme, the force, the sideline trap, poach and pressure. Off: a coach runs it and you get the play-by-play. You can switch it from the pause menu too; it takes over at the next defense point.</p></section>
     <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
     <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
       <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
@@ -4204,6 +4210,7 @@ function showSettings(back){
   on('ssnd',()=>{muted=!muted;SET.muted=muted;saveSettings();showSettings(back)});
   on('sauto',()=>{storeSet(true,'auto',!S.auto);showSettings(back)});
   on('sring',()=>{storeSet(true,'ring',!S.ring);showSettings(back)});
+  on('sadv',()=>{storeSet(true,'advD',!S.advD);showSettings(back)});
   showStylePicker(document.getElementById('scoach'),'coach','compact');
   on('sback',back);
 }

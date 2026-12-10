@@ -12,6 +12,7 @@ Pick two of 17 real high school programs from Washington, Oregon and California 
 - The red wedge is the mark. Fake with Space, bend the throw around it with Q and E, or go to the open side. At stall 6 a handler comes back for the dump and a cutter breaks deep in case the dump is covered.
 - Your cutters run themselves in one of four sets: Vertical, Horizontal, 4-1 or 1-4. Against a zone they switch to zone offense on their own.
 - Their defense plays person most of the time and a 3-3-1 zone more often in wind and rain. A tipped disc stays live until it hits the ground, so either team can still catch it.
+- Lose the disc and your D-line plays their possession out. A coach calls the scheme, the force, the sideline trap, poach and pressure as the point goes, and a play-by-play tells you how it went: who caught what, the hucks, the blocks, the coach's calls and why. Turn on Advanced defense to watch it on the field at 1.5× and make those calls yourself.
 - Before every point you call a line of seven from a 14-player roster, or let the coach call it. Players tire as they play and recover on the sideline. Each team has two timeouts.
 - Players lay out when they have to, and sometimes when they won't get there. At the sideline they wait on the line instead of running out; at the goal line they toe it.
 - Score a close one and the scorer dances. Each school's field has its own view (golden hills, the bay, a volcano, a skyline or the Sound), and every game gets its own time of day and weather, from golden hour to a downpour or snow.
@@ -29,10 +30,11 @@ The main mode: run one program for as many seasons as you like.
 Career mode (one player for four years) is archived in `archive/career-mode/`, with notes on how to add it back.
 
 ## Settings
-Each save keeps its own: difficulty, coach-called lines, offense style and the catch ring. Quick games set theirs on the pre-game screen. Sound belongs to the device (M mutes).
+Each save keeps its own: difficulty, coach-called lines, offense style, the catch ring and Advanced defense. Quick games set theirs on the pre-game screen. Sound belongs to the device (M mutes).
 
 - Difficulty: Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which shifts after every point so you win a few more than you lose. It locks when a game starts.
 - Catch ring (off by default): on a contested throw, play slows and a ring closes on the receiver. Press Space, click or tap as it closes. Good timing helps him come down with it, and a miss makes it much harder.
+- Advanced defense (off by default): your D-line's points play on the field at 1.5×, and a row along the bottom changes the calls live: Person or Zone, the force (forehand, backhand or middle), the sideline trap, and poach and pressure, each in five steps. The scheme switches on their next catch; the rest take hold at once. Your calls carry from point to point, and there are no timeouts while they have the disc. Off, a coach makes the calls and you get the play-by-play. It's also in the pause menu, and takes over at the next defense point.
 
 ## Controls (laptop)
 | Input | Action |
@@ -42,10 +44,11 @@ Each save keeps its own: difficulty, coach-called lines, offense style and the c
 | Shift+click (or right-click) | Huck |
 | Q / E | Curve the next throw left or right; it still lands where you aim, but anyone on the bow can get a hand on it |
 | Space | Pivot fake, which opens the mark briefly |
-| T | Timeout (two per game) |
+| T | Timeout (two per game, on offense) |
 | Esc / P | Pause |
 | M | Mute |
-| Enter, 1, 2 | Menu shortcuts and defense calls |
+| Enter | Menu shortcuts |
+| 1 / 2, F, R, [ / ], - / = | Advanced defense: Person or Zone, cycle the force, the trap, less or more poach, less or more pressure |
 
 ## Controls (phone and tablet)
 The game notices a touch screen on its own: a phone or tablet starts with touch controls, and a touchscreen laptop switches over when you touch the screen (and back when you use the mouse). On a phone it plays sideways only; held upright it asks you to turn it. The phone picture trims most of the sky so the field and players come out bigger, and the scoreboard sits lower and a bit larger.
@@ -59,7 +62,8 @@ The game notices a touch screen on its own: a phone or tablet starts with touch 
 | HUCK (left thumb) | The next throw is a huck at any distance (resets after each throw) |
 | < and > (left thumb) | Curve the next throw left or right, like Q / E |
 | FAKE (left thumb) | Pivot fake |
-| TIMEOUT (top right) | Timeout (two per game) |
+| TIMEOUT (top right) | Timeout (two per game, on offense) |
+| The defense row (bottom) | Advanced defense: tap ZONE/PERSON, FORCE and TRAP, and − / + for poach and pressure |
 | II (top left) | Pause; sound on or off is in the pause menu |
 
 The camera keeps the thrower a little farther from the left edge on touch screens so the buttons don't cover his dump.
