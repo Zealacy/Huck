@@ -2549,11 +2549,11 @@ function lastDitchDeep(){
 // off now, with a DEEP tag over him; while he's on his way, another press waits for him to finish his cut.
 function callDeep(){
   if(!canAim())return;
-  const c=G.called&&G.off[G.called.idx];
-  if(c&&c.deep&&cutting(c)){beep(380,.04,'square',.02);return}
+  const c=G.called&&G.off[G.called.idx]; // still on the cut you called (a later cut of his own goes somewhere else)
+  if(c&&c.deep&&cutting(c)&&c.tx===G.called.tx&&c.ty===G.called.ty){beep(380,.04,'square',.02);return}
   const e=sendDeep(deepMen().filter(e=>!(e.deep&&cutting(e))),'called');
   if(!e){beep(380,.04,'square',.02);return}
-  G.called={idx:e.idx,t:G.t};beep(520,.04,'square',.02);
+  G.called={idx:e.idx,t:G.t,tx:e.tx,ty:e.ty};beep(520,.04,'square',.02);
 }
 // who can go deep: the cutters, not the thrower, and nobody running down a disc
 function deepMen(){return G.off.filter(e=>e.lane==='C'&&e.idx!==G.holder&&e.state!=='chase')}
