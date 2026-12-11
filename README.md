@@ -9,7 +9,7 @@ Pick two of 17 real high school programs from Washington, Oregon and California 
 
 - You control whoever has the disc. Aim with the mouse and click for a flat throw, or shift-click to huck; on a phone, put your thumb where it should go and lift. Throwers can't run, so every point is a chain of passes into the end zone.
 - The dot over each teammate shows how open he is right now: green, yellow or red. Catches come down to position. Get the receiver between the disc and his man and it's his.
-- The red wedge is the mark. Fake with Space, bend the throw around it with Q and E, or go to the open side. At stall 6 a handler comes back for the dump and a cutter breaks deep in case the dump is covered.
+- The red wedge is the mark. Fake with Space, bend the throw around it with Q and E, or go to the open side. At stall 6 a handler comes back for the dump and a cutter breaks deep in case the dump is covered. Press D (DEEP on a touch screen) to send one deep yourself while you hold the disc.
 - Your cutters run themselves in one of four sets: Vertical, Horizontal, 4-1 or 1-4. Against a zone they switch to zone offense on their own.
 - Their defense plays person most of the time and a 3-3-1 zone more often in wind and rain. A tipped disc stays live until it hits the ground, so either team can still catch it.
 - Lose the disc and your D-line plays their possession out. A coach calls the scheme, the force, the sideline trap, poach and pressure as the point goes, and a play-by-play tells you how it went: who caught what, the hucks, the blocks, the coach's calls and why. Turn on Advanced defense to watch it on the field at 1.25× and make those calls yourself.
@@ -44,6 +44,7 @@ Each save keeps its own: difficulty, coach-called lines, offense style, the catc
 | Shift+click (or right-click) | Huck |
 | Q / E | Curve the next throw left or right; it still lands where you aim, but anyone on the bow can get a hand on it |
 | Space | Pivot fake, which opens the mark briefly |
+| D | Send a cutter deep now: the one best placed to beat his man goes, one at a time |
 | T | Timeout (two per game, on offense) |
 | Esc / P | Pause |
 | M | Mute |
@@ -62,6 +63,7 @@ The game notices a touch screen on its own: a phone or tablet starts with touch 
 | HUCK (left thumb) | The next throw is a huck at any distance (resets after each throw) |
 | < and > (left thumb) | Curve the next throw left or right, like Q / E |
 | FAKE (left thumb) | Pivot fake |
+| DEEP (left thumb) | Send a cutter deep, like D |
 | TIMEOUT (top right) | Timeout (two per game, on offense) |
 | The defense row (bottom) | Advanced defense: tap ZONE/PERSON, FORCE and TRAP, and − / + for poach and pressure |
 | II (top left) | Pause; sound on or off is in the pause menu |

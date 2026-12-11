@@ -239,6 +239,7 @@ html.touch #ui input:not([type=checkbox]){font-size:16px}
 .pcol .pb{position:relative;width:100%}
 .pcurve{display:flex;gap:8px}
 .pcurve .pb{flex:1;padding:0}
+.pduo .pb{font-size:max(10px,calc(var(--u)*11.5));letter-spacing:0} /* FAKE and DEEP share a row: smaller words to fit */
 #pad.def .pcol{display:none}
 /* advanced defense: the calls, one row along the bottom of the field */
 #dctl{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;align-items:stretch;pointer-events:none;touch-action:manipulation;z-index:1}
@@ -339,7 +340,7 @@ html.touch #ui textarea{font-size:16px}
     <div class="pcol">
       <button class="pb" id="thuck">HUCK</button>
       <div class="pcurve"><button class="pb" id="tcl" aria-label="Curve left">&lt;</button><button class="pb" id="tcr" aria-label="Curve right">&gt;</button></div>
-      <button class="pb" id="tfake">FAKE</button>
+      <div class="pcurve pduo"><button class="pb" id="tfake">FAKE</button><button class="pb" id="tdeep" aria-label="Send a cutter deep">DEEP</button></div>
     </div>
   </div>
   <div id="dctl" hidden role="toolbar" aria-label="Defense calls">
@@ -362,7 +363,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 49.2 · Dec 11';
+const VERSION='Version 49.3 · Dec 11';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -615,6 +616,7 @@ window.addEventListener('keydown',e=>{
   if(k==='t'){callTimeout();return}
   if((k==='q'||k==='e')&&G&&!G.demo&&!G.oppBall&&!G.paused&&G.phase==='live'&&G.holder>=0&&!ui.firstElementChild){
     const want=k==='q'?-1:1;G.lean=G.lean===want?0:want;beep(G.lean?520:380,.04,'square',.02);return}
+  if(k==='d'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&canAim()){callDeep();return} // Ctrl/Cmd+D stays the browser's
   if(k==='m'){muted=!muted;SET.muted=muted;saveSettings();flashNote(muted?'Sound off':'Sound on');return}
   if((k==='escape'||k==='p')&&G&&!G.demo&&G.phase!=='over'&&G.phase!=='idle'){e.preventDefault();togglePause();return}
   if(k==='enter'){const b=ui.querySelector('[data-primary]');if(b&&!b.disabled){e.preventDefault();b.click()}return}
@@ -721,6 +723,7 @@ padBtn('ttime',()=>{endTouch();callTimeout()});
 padBtn('thuck',()=>{if(!canAim())return;G.huckArm=!G.huckArm;beep(G.huckArm?520:380,.04,'square',.02)});
 padBtn('tcl',()=>curveTo(-1));padBtn('tcr',()=>curveTo(1));
 padBtn('tfake',()=>{if(canAim())pivotFake()});
+padBtn('tdeep',()=>callDeep());
 // the buttons show while you play on a touch screen, lit for whatever the next throw is set to
 function updatePad(){
   const show=!!(touchUI&&G&&!G.demo&&!G.paused&&G.phase!=='over'&&G.phase!=='idle'&&!ui.firstElementChild);
@@ -729,7 +732,7 @@ function updatePad(){
   if(key===padKey)return;padKey=key;
   pad.hidden=!show;if(!show)return;
   pad.classList.toggle('def',!off);
-  for(const id of['thuck','tcl','tcr','tfake'])document.getElementById(id).classList.toggle('dim',!can);
+  for(const id of['thuck','tcl','tcr','tfake','tdeep'])document.getElementById(id).classList.toggle('dim',!can);
   document.getElementById('thuck').classList.toggle('on',!!G.huckArm);
   document.getElementById('tcl').classList.toggle('on',G.lean===-1);
   document.getElementById('tcr').classList.toggle('on',G.lean===1);
@@ -1098,7 +1101,7 @@ function setupPossession(x,y,label){
     if(o===h){d.state='mark';d.x=h.x+Math.cos(G.markAng)*1.2;d.y=h.y+Math.sin(G.markAng)*1.2}
     else{d.state='guard';const[x,y]=G.dScheme==='zone'?zoneSpot(d):[o.x+1,o.y+G.os*1.2];d.x=x;d.y=y}
   }
-  G.phase='ready';G.readyT=1.0;G.stallT=0;G.markerSet=false;G.settle=0;G.resetCut=false;G.ditch=-1;G.fake=0;G.lean=0;G.huckArm=false;
+  G.phase='ready';G.readyT=1.0;G.stallT=0;G.markerSet=false;G.settle=0;G.resetCut=false;G.ditch=-1;G.called=null;G.fake=0;G.lean=0;G.huckArm=false;
   G.disc.x=x;G.disc.y=y;G.disc.z=1.1;
   G.camX=camFor(x,false);
   if(label)banner(label,G.dScheme==='zone'?(G.oppBall?'YOUR ZONE':"THEY'RE IN A ZONE · ZONE O"):'',PAL.sea,G.dScheme==='zone'?1.6:1.0);
@@ -2346,7 +2349,7 @@ function doCatch(e,f,label){
   if(label)banner(label,'',PAL.gold,.9);
   G.holder=e.idx;e.state='holder';e.vx*=.35;e.vy*=.35;
   G.anchor={x:e.x,y:e.y};
-  G.phase='live';G.settle=.28;G.stallT=0;G.markerSet=false;G.resetCut=false;G.ditch=-1;G.fake=0;
+  G.phase='live';G.settle=.28;G.stallT=0;G.markerSet=false;G.resetCut=false;G.ditch=-1;G.called=null;G.fake=0;
   if(dCall()&&!f.tip){const D=G.dset;let beat=0,why='';
     if(D.trap&&trapZone(f.fy)&&!trapZone(e.y)){beat=2.2;why='trap'} // swung back to the middle: everyone was shaded to the line
     else if(f.brk&&D.press>=3){beat=.8*(D.press-2)*(1+lineTired());why='break'} // the tight mark got broken and the force side was overplayed
@@ -2537,9 +2540,26 @@ function throwChoice(opts,st,read,canFake){
 // deep (fast, his defender under him, not in the middle of another cut).
 function lastDitchDeep(){
   const a=G.anchor,h=G.off[G.holder];if(!h)return null;
-  const cs=G.off.filter(e=>e.lane==='C'&&e.idx!==G.holder&&e.state!=='chase');
+  const cs=deepMen();
   const going=cs.find(e=>e.deep&&cutting(e)&&e.tx>=a.x+15);
   if(going){G.ditch=going.idx;if(G.cutLog)G.cutLog.push({t:G.t,idx:going.idx,slot:'deep',type:'last-ditch',side:'live'});return going}
+  return sendDeep(cs,'last-ditch');
+}
+// D (or DEEP on a touch screen): you call the deep cut. The best-placed cutter who isn't already going deep takes
+// off now, with a DEEP tag over him; while he's on his way, another press waits for him to finish his cut.
+function callDeep(){
+  if(!canAim())return;
+  const c=G.called&&G.off[G.called.idx];
+  if(c&&c.deep&&cutting(c)){beep(380,.04,'square',.02);return}
+  const e=sendDeep(deepMen().filter(e=>!(e.deep&&cutting(e))),'called');
+  if(!e){beep(380,.04,'square',.02);return}
+  G.called={idx:e.idx,t:G.t};beep(520,.04,'square',.02);
+}
+// who can go deep: the cutters, not the thrower, and nobody running down a disc
+function deepMen(){return G.off.filter(e=>e.lane==='C'&&e.idx!==G.holder&&e.state!=='chase')}
+// send the one of cs best placed to beat his man deep, up his own side of the field, as far as the thrower can reach
+function sendDeep(cs,type){
+  const a=G.anchor,h=G.off[G.holder];if(!h)return null;
   const reach=Math.min(107.5,a.x+Math.max(20,huckRange(h.p.thr)-6));
   const sc=e=>{const d=G.def[e.idx];return e.p.spd+(d?clamp(e.x-d.x,-4,4)*.5:0)-(cutting(e)?3:0)-(e.x>reach-12?4:0)};
   const e=cs.sort((p,q)=>sc(q)-sc(p))[0];if(!e)return null;
@@ -2549,7 +2569,7 @@ function lastDitchDeep(){
   e.deep=true;G.ditch=e.idx;e.state='jab';e.timer=.25;e.cutSide='live';e.via=null;e.wp=null;
   setJab(e,1.5);jukeCheck(e);
   if(G.stack&&G.stack.includes(e.idx)){G.stack.splice(G.stack.indexOf(e.idx),1);G.stack.unshift(e.idx)}
-  if(G.cutLog)G.cutLog.push({t:G.t,idx:e.idx,slot:'deep',type:'last-ditch',side:'live'});
+  if(G.cutLog)G.cutLog.push({t:G.t,idx:e.idx,slot:'deep',type,side:'live'});
   return e;
 }
 function update(dt){
@@ -3500,6 +3520,7 @@ function drawOpenDots(){
     const X=sx(e.x);if(X<-20||X>W+20)continue;
     const Y=sy(e.y)-13*P-(e.isMe?28:8)-(k>1?4:0);
     if(k!==1){ctx.save();ctx.translate(X,Y);ctx.scale(k,k);ctx.translate(-X,-Y)}
+    if(G.called&&G.called.idx===e.idx&&G.t-G.called.t<1.2)text('DEEP',X,Y-7,8,PAL.gold,'center');
     if(G.aimR===e){dot(X,Y,PAL.chalk);rect(X-4,Y-1,9,3,PAL.chalk);rect(X-1,Y-4,3,9,PAL.chalk);rect(X-3,Y-3,7,7,PAL.chalk)}
     rect(X-2,Y-3,5,7,PAL.ink);rect(X-3,Y-2,7,5,PAL.ink);
     dot(X,Y,openColor(openCached(e)));
@@ -3571,7 +3592,7 @@ function drawHUD(){
   // controls strip (laptop): throw keys, so not on defense, where the defense row sits instead
   if(!touchUI&&!G.oppBall&&(G.phase==='live'||G.phase==='ready'||G.phase==='flight')){
     rect(0,H-20,W,20,'rgba(11,18,26,.72)');
-    text('CLICK  FLAT    SHIFT+CLICK  HUCK    Q/E  CURVE    SPACE  PIVOT FAKE    T  TIMEOUT    ESC  PAUSE',W/2,H-6,10,PAL.dim,'center',false);
+    text('CLICK  FLAT    SHIFT+CLICK  HUCK    Q/E  CURVE    SPACE  PIVOT FAKE    D  DEEP    T  TIMEOUT    ESC  PAUSE',W/2,H-6,10,PAL.dim,'center',false);
   }
 }
 function drawBanner(){
@@ -3688,6 +3709,7 @@ function showHow(back){
         <span class="kbd keep">HUCK</span><span>Makes the next throw a huck: a long, floating throw that the wind pushes around. Anything past flat range goes as a huck anyway.</span>
         <span class="kbd keep">&lt; &gt;</span><span>Curve the next throw left or right. Tap again for straight; it resets after every throw. The disc really flies the curve, so you can bend it around the red wedge or a defender in the lane, but anyone on the bow can get a hand on it.</span>
         <span class="kbd keep">FAKE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
+        <span class="kbd keep">DEEP</span><span>Send a cutter deep now. The one best placed to beat his man takes off deep, as far as your thrower can reach, with DEEP over his head. While he's on his way another press waits; once he's made his cut you can send another.</span>
         <span class="kbd keep">TIMEOUT</span><span>Top right, while you hold the disc. Two per game. Your line gets some energy back.</span>
         <span class="kbd keep">DEFENSE</span><span>Advanced defense, while they have the disc: tap the row along the bottom for Person or Zone, the force and the trap, and − / + for poach and pressure.</span>
         <span class="kbd keep">II</span><span>Pause. Sound on or off is in the pause menu.</span>`:`
@@ -3696,6 +3718,7 @@ function showHow(back){
         <span class="kbd">SHIFT+CLICK</span><span>Huck. A long, floating throw that the wind pushes around. Right-click works too.</span>
         <span class="kbd">Q / E</span><span>Curve the next throw left or right. Press again to go back to straight; it resets after every throw. The disc really flies the curve and still lands where you aim, so you can bend it around the red wedge (a point-block is much less likely) or around a defender standing in the lane. The cost: a slightly slower, less accurate throw, and anyone standing on the bow can get a hand on it.</span>
         <span class="kbd">SPACE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
+        <span class="kbd">D</span><span>Send a cutter deep now. The one best placed to beat his man takes off deep, as far as your thrower can reach, with DEEP over his head. While he's on his way another press waits; once he's made his cut you can send another.</span>
         <span class="kbd">T</span><span>Timeout while you hold the disc. Two per game. Your line gets some energy back.</span>
         <span class="kbd">1 2 F R</span><span>Advanced defense, while they have the disc: Person or Zone, the next force, the sideline trap on or off. <span class="kbd">[ ]</span> less or more poach, <span class="kbd">- =</span> less or more pressure. Or click the row along the bottom.</span>
         <span class="kbd">ESC</span><span>Pause.</span>
