@@ -2545,7 +2545,7 @@ function lastDitchDeep(){
   if(going){G.ditch=going.idx;if(G.cutLog)G.cutLog.push({t:G.t,idx:going.idx,slot:'deep',type:'last-ditch',side:'live'});return going}
   return sendDeep(cs,'last-ditch');
 }
-// D (or DEEP on a touch screen): you call the deep cut. The best-placed cutter who isn't already going deep takes
+// D (or DEEP on a touch screen) sends a deep cut when you want one. The best-placed cutter who isn't already going deep takes
 // off now, with a DEEP tag over him; while he's on his way, another press waits for him to finish his cut.
 function callDeep(){
   if(!canAim())return;
