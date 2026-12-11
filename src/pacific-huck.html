@@ -362,7 +362,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 49.1 · Dec 10';
+const VERSION='Version 49.2 · Dec 11';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -916,7 +916,7 @@ const huckRange=t=>46+t*2.9;
 
 // ---------------------------------------------------------------- your calls on a defense point
 // G.dset: the scheme, the force, the sideline trap, and how hard your line poaches and presses (0 to 4). Set by
-// you in advanced defense, by the coach otherwise; carried from one defense point to the next within a game.
+// the coach at the start of every defense point, then by you in advanced defense or by him as the point goes otherwise.
 const DSET_MID={scheme:'person',force:'fh',trap:false,poach:2,press:2};
 const POACH_K=[0,.12,.2,.35,.5];      // how far the guard of a man out of the play sags toward the throwing lane
 const POACH_FROM=[99,26,24,18,14];    // ... once his man is this far from the disc
@@ -2825,11 +2825,13 @@ function startDefense(x,fromPull,y){
   later(step,250);
 }
 // Advanced defense: their possession plays out on the field at 1.25x, and you make the calls live from the row along
-// the bottom. The coach stays off and your calls carry from point to point. When their possession ends, the dead
+// the bottom. Each point starts from the coach's calls (he never sets the force, so yours stays), then he steps back
+// and the row is yours, so leaving it alone plays the way the coach would start. When their possession ends, the dead
 // time plays, then the result goes on the board (applyDefResult) and the row goes away.
 function startAdvDefense(x,fromPull,y){
-  G.dPolicy='manual';G.advPt=true;ui.innerHTML='';
-  beginDefPoint(x,fromPull,y);
+  G.dPolicy='coach';G.advPt=true;ui.innerHTML='';
+  beginDefPoint(x,fromPull,y); // the coach makes his calls for the point
+  G.dPolicy='manual';
   syncDctl();
 }
 const ADV_SPEED=1.25; // a little quicker than real time, with time to read their throwers and change the calls
@@ -3710,7 +3712,7 @@ function showHow(back){
         <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
         <li>The marker counts to ten. Throw before the stall. Around 6 your handler comes in for the dump and a cutter takes off deep, in case the dump is covered.</li>
         <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.25× and call the scheme, the force, the trap, poach and pressure yourself. Pressure, the trap and the poach eat up a shaky thrower (the THR on the card of whoever has it); a big arm gets around them, and a tired line can't hold a tight mark. The zone smothers weak arms in the wind, and big arms carve it up. Games go to 7.</li>
+        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.25× and call the scheme, the force, the trap, poach and pressure yourself, starting from the coach's calls each point. Pressure, the trap and the poach eat up a shaky thrower (the THR on the card of whoever has it); a big arm gets around them, and a tired line can't hold a tight mark. The zone smothers weak arms in the wind, and big arms carve it up. Games go to 7.</li>
         <li>Rosters have 14 players (a head coach program can buy more spots). Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire and slow down, so rotate.</li>
         <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
         <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
@@ -4198,7 +4200,7 @@ function showSettings(back){
     <section class="setrow"><div class="row between"><h3>Catch ring</h3><button class="btn alt small" id="sring" aria-pressed="${!!S.ring}">${onoff(S.ring)}</button></div>
       <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc. Miss it (early, late, or not at all) and he'll usually lose it. Off: his ratings decide on their own.</p></section>
     <section class="setrow"><div class="row between"><h3>Advanced defense</h3><button class="btn alt small" id="sadv" aria-pressed="${!!S.advD}">${onoff(S.advD)}</button></div>
-      <p class="small dim">On: watch your D-line play defense and change its calls live: the scheme, the force, the sideline trap, poach and pressure. Off: a coach runs it and you get the play-by-play. You can switch it from the pause menu too; it takes over at the next defense point.</p></section>
+      <p class="small dim">On: watch your D-line play defense and change its calls live: the scheme, the force, the sideline trap, poach and pressure. Each point starts from the coach's calls. Off: a coach runs it and you get the play-by-play. You can switch it from the pause menu too; it takes over at the next defense point.</p></section>
     <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
     <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
       <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
