@@ -3732,7 +3732,7 @@ function showHow(back){
         <li>The marker counts to ten. Around 6 your handler comes in for the dump and a cutter goes deep.</li>
         <li>Your offense style runs your O-line points. In Vertical, watch for the jab step: that's the next cutter going. Against a zone your team switches to zone offense.</li>
         <li>Their defense plays person D, or a 3-3-1 zone in wind and rain (the stall box says ZONE). Swing it around the cup or throw over it.</li>
-        <li>Lose the disc and your D-line plays it out while you get the play-by-play. With Advanced defense on you watch at 1.25× and make the calls. Pressure, the trap and the poach beat a shaky thrower (THR on his card); a big arm gets around them.</li>
+        <li>Lose the disc and your D-line plays it out while you get the play-by-play. With Advanced defense on you watch at 1.25× and make the calls; switched in the pause menu, it starts at the next defense point. Pressure, the trap and the poach beat a shaky thrower (THR on his card); a big arm gets around them.</li>
         <li>Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire, so rotate. Subs come only between points, or when someone gets hurt.</li>
         <li>With the catch ring on, a contested catch slows down and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes.</li>
         <li>A player who reaches 9.0 OVR with every skill at its ceiling unlocks a legendary celly for his goals.</li>
@@ -3963,7 +3963,7 @@ const pct=x=>Math.round(x*100)+'%';
 const FAC={
   train:{name:'Training center',does:lv=>`${1+lv} development rolls a year for returning players.`},
   cond:{name:'Conditioning',does:lv=>lv===1?'Normal fitness.':`Players tire ${(lv-1)*6}% slower and get ${(lv-1)*2} extra energy back per point.`},
-  scout:{name:'Recruiting',does:lv=>`${classSize(lv)} freshmen a year, ${lv>=3?'with exact ceilings':'ceilings shown as a range'}.`},
+  scout:{name:'Recruiting',does:lv=>`${classSize(lv)} freshmen a year, ${lv>=3?'with exact ceilings':'ceilings shown as a range until level 3'}.`},
   feeder:{name:'Middle school program',does:lv=>`${pct(topOdds(lv).top)} of freshmen have a four- or five-star ceiling (${pct(topOdds(lv).five)} five-star)${lv>1?', and the rest come in higher too':''}.`},
 };
 // Facilities wear down with every game played, and the higher the level the faster: level 1 is the floor and
@@ -4281,7 +4281,7 @@ function showHallOfFame(){
     <p class="dim small">Seniors go in with ${HOF_BAR} legacy points and ${HOF_MIN_GP} games. Goals, assists, blocks (double), points played, awards, titles and stars all count.</p>
     <div class="hof-list">${hof.length?hof.map(h=>`<div class="hof-card"><div class="row between"><div><b class="gold">★</b> <b>${esc(h.name)}</b> <span class="dim">#${h.num} · ${POS[h.pos]} · Class of year ${h.classOf}</span></div><span class="stars">${'★'.repeat(h.life.peak||0)}</span></div>
       <div class="small">${careerLine(h.life)} · ${h.life.titles} title${h.life.titles===1?'':'s'} · ${h.legacy} legacy points</div>${h.life.honors.length?`<div class="dim small">${h.life.honors.map(esc).join(' · ')}</div>`:''}</div>`).join(''):'<p class="dim">Nobody yet.</p>'}</div>
-    ${pool.some(x=>x.L.pts>0)?`<h3>All-time program leaders</h3>
+    ${pool.some(x=>x.L&&x.L.pts>0)?`<h3>All-time program leaders</h3>
     <div class="hof-boards">${board('g','Goals')}${board('a','Assists')}${board('d','Blocks')}${board('pts','Points played')}</div>`:''}
   </div></div>`);
   on('hback',showCoachHub);
@@ -4670,7 +4670,7 @@ function showJV(back,msg){
   const midSeason=!CAR.offseason;
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*760)">
     <div class="eyebrow">${esc(TEAM(CAR.teamId).name)} · JV</div><h2>JV team</h2>
-    <p class="dim small">Freshmen who don't make varsity develop here on their own.${midSeason?' Calling one up sends down a varsity player at his position.':''}</p>
+    <p class="dim small">Freshmen who don't make varsity develop here on their own.${midSeason?' Call one up to fill an open spot, or to swap with a varsity player at his position.':''}</p>
     ${midSeason&&GROUPS.some(g=>openSpots()[g])?`<p class="gold small">Open varsity spot${GROUPS.reduce((t,g)=>t+openSpots()[g],0)===1?'':'s'}: ${GROUPS.filter(g=>openSpots()[g]).map(g=>posPlural(g,openSpots()[g])).join(', ')}. Call a JV player at that position up to fill it, with nobody going down.</p>`:''}
     ${msg?`<p class="gold small" role="status">${esc(msg)}</p>`:''}
     <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th class="xs">Best at</th><th class="n">This season</th>${midSeason?'<th></th>':''}</tr></thead><tbody>

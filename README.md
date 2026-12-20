@@ -34,7 +34,7 @@ Each save keeps its own difficulty, line calls, offense style, catch ring and Ad
 
 - Difficulty: Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which shifts after every point so you win a few more than you lose. It locks during a game.
 - Catch ring (off by default): time contested catches yourself. Play slows and a ring closes on the receiver; press Space, click or tap as it closes.
-- Advanced defense (off by default): watch your D-line at 1.25× and make its calls from the row along the bottom: Person or Zone, the force, the sideline trap, poach and pressure. Each point starts from the coach's calls. Pressure, the trap and the poach beat a shaky thrower (THR on his card); a big arm gets around them. There are no timeouts while they have the disc.
+- Advanced defense (off by default): watch your D-line at 1.25× and make its calls from the row along the bottom: Person or Zone, the force, the sideline trap, poach and pressure. Each point starts from the coach's calls. Pressure, the trap and the poach beat a shaky thrower (THR on his card); a big arm gets around them. There are no timeouts while they have the disc. It's also in the pause menu, from the next defense point.
 
 ## Controls (laptop)
 | Input | Action |

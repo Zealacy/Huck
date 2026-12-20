@@ -54,18 +54,18 @@ Word counts are the visible text on each screen, laptop layout, before → after
 
 | Screen | Before | After | Change |
 | --- | --- | --- | --- |
-| How to Play | 1,135 | 405 | A few words per key; 11 short bullets. The bullet that restated Settings is gone. |
+| How to Play | 1,135 | 417 | A few words per key; 11 short bullets. The bullet that restated Settings is gone. |
 | Settings | 227 | 50 | No preamble. Difficulty shows "Locked until this game is over." only while it is. Catch ring and Advanced defense share the quick-game screen's one-liners (one constant now); Coach calls lines and Sound have none. Offense picker no longer repeats its own label. |
 | Facilities | 260 | 167 | One intro line on wear. "Level 1 doesn't wear down." removed from every card. Card text shortened; the roster spot note is one sentence. |
 | Hall of Fame | 101 | 34 | One line on what counts. "Nobody yet." once; the leader boards appear when there are stats to show. |
-| JV | 213 | 164 | One sentence, plus a call-up line in season. |
+| JV | 213 | 170 | One sentence, plus a call-up line in season (fill an open spot, or swap at his position). |
 | Lines editor | 208 | 176 | "Every line call starts from these." |
 | Save codes | 94 | 46 | Two sentences. The iPhone warning shows on iPhones and iPads. |
 | Pause | 35 | 28 | "Difficulty: Normal" only. |
 | Hub, player card | | | One-line hints; style tooltips removed. |
 | README | 1,715 words | 1,330 | Settings bullets cut to match the game; repeated control details and phone layout notes removed. |
 
-Checked: build and syntax check pass; every screen captured on laptop and phone with no page errors; How to Play, Settings, Facilities, Hall of Fame and JV screenshots reviewed by eye.
+Checked: build and syntax check pass; Hall of Fame boards appear once a player has stats; a full roster's CALL UP opens the swap picker, matching the JV line; every screen captured on laptop and phone with no page errors; How to Play, Settings, Facilities, Hall of Fame and JV screenshots reviewed by eye.
 
 ## Left as is
 - Team picker disclaimer (finding 12): it's there on purpose.
