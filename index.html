@@ -388,7 +388,7 @@ const cvs=document.getElementById('cv'),ctx=cvs.getContext('2d'),ui=document.get
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 49.3 · Dec 11';
+const VERSION='Version 49.4 · Dec 20';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -1823,9 +1823,9 @@ function styleDiagram(st){
 function showStylePicker(el,kind,mode){
   if(!el)return;
   const cur=getStyle(kind);
-  if(mode==='ro'){el.innerHTML=`<div class="stylepick ro"><div class="sbtn on">${styleDiagram(cur)}<b>${STYLE_NAME[cur]}</b></div><div><div class="eyebrow">Offense style</div><div class="dim small">${STYLE_NOTE[cur]} Used on O-line points (against a zone, your team runs zone offense). Change it from the hub.</div></div></div>`;return}
-  el.innerHTML=`<div class="stylepick ${mode||''}"><div class="row between"><span class="eyebrow">Offense style</span>${mode==='compact'?'':`<span class="dim small">${STYLE_NOTE[cur]}</span>`}</div>
-    <div class="sgrid">${STYLES.map(v=>`<button class="sbtn ${v===cur?'on':''}" data-style="${v}" aria-pressed="${v===cur}" title="${STYLE_NAME[v]}: ${STYLE_NOTE[v]}">${styleDiagram(v)}<b>${STYLE_NAME[v]}</b></button>`).join('')}</div></div>`;
+  if(mode==='ro'){el.innerHTML=`<div class="stylepick ro"><div class="sbtn on">${styleDiagram(cur)}<b>${STYLE_NAME[cur]}</b></div><div><div class="eyebrow">Offense style</div><div class="dim small">${STYLE_NOTE[cur]} Change it from the hub.</div></div></div>`;return}
+  el.innerHTML=`<div class="stylepick ${mode==='bare'?'compact':mode||''}">${mode==='bare'?'':`<div class="row between"><span class="eyebrow">Offense style</span>${mode==='compact'?'':`<span class="dim small">${STYLE_NOTE[cur]}</span>`}</div>`}
+    <div class="sgrid">${STYLES.map(v=>`<button class="sbtn ${v===cur?'on':''}" data-style="${v}" aria-pressed="${v===cur}">${styleDiagram(v)}<b>${STYLE_NAME[v]}</b></button>`).join('')}</div></div>`;
   el.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',()=>{
     const v=b.dataset.style;setStyle(kind,v);
     if(G&&!G.demo&&G.phase==='idle')G.styleChoice=v; // pre-game: it's for the game about to start
@@ -2941,7 +2941,7 @@ function togglePause(){
   G.paused=true;
   ui.innerHTML=`<div class="screen"><div class="panel" style="align-items:stretch;min-width:calc(var(--u)*320)">
     <div class="eyebrow">Paused</div><h2>${esc(G.me.team.abbr)} ${G.score[0]} – ${G.score[1]} ${esc(G.opp.team.abbr)}</h2>
-    <p class="small dim">Difficulty: ${diffLabel(G.diff)}. It's locked until this game is over.</p>
+    <p class="small dim">Difficulty: ${diffLabel(G.diff)}</p>
     <button class="btn" data-primary id="resume">Resume <span class="kbd">Esc</span></button>
     <button class="btn alt" id="pauto">Coach calls lines: ${G.autoLines?'On':'Off'}</button>
     <button class="btn alt" id="pring">Catch ring: ${G.ringOn?'On':'Off'}</button>
@@ -3728,43 +3728,39 @@ function showHow(back){
     <div class="eyebrow">How to play</div><h2>Move the disc. Beat the mark.</h2>
     <div class="how">
       <div class="keys">${touchUI?`
-        <span class="kbd keep">TOUCH</span><span>Put your thumb where you want the disc to go. The dotted line shows the flight, the circle shows how accurate this thrower is, the white ring marks who will go get it, and the box above your thumb says what kind of throw it is.</span>
-        <span class="kbd keep">LIFT</span><span>Throw it. Slide first to fine-tune. To cancel, slide back onto the thrower and lift there.</span>
-        <span class="kbd keep">TAP</span><span>A quick tap on a teammate hits him in stride: the same throw his open dot was judged on.</span>
-        <span class="kbd keep">HUCK</span><span>Makes the next throw a huck: a long, floating throw that the wind pushes around. Anything past flat range goes as a huck anyway.</span>
-        <span class="kbd keep">&lt; &gt;</span><span>Curve the next throw left or right. Tap again for straight; it resets after every throw. The disc really flies the curve, so you can bend it around the red wedge or a defender in the lane, but anyone on the bow can get a hand on it.</span>
-        <span class="kbd keep">FAKE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
-        <span class="kbd keep">DEEP</span><span>Send a cutter deep now. The one best placed to beat his man takes off deep, as far as your thrower can reach, with DEEP over his head. While he's on his way another press waits; once he's made his cut you can send another.</span>
-        <span class="kbd keep">TIMEOUT</span><span>Top right, while you hold the disc. Two per game. Your line gets some energy back.</span>
-        <span class="kbd keep">DEFENSE</span><span>Advanced defense, while they have the disc: tap the row along the bottom for Person or Zone, the force and the trap, and − / + for poach and pressure.</span>
-        <span class="kbd keep">II</span><span>Pause. Sound on or off is in the pause menu.</span>`:`
-        <span class="kbd">MOUSE</span><span>Aim. The dotted line shows the flight, the circle shows how accurate this thrower is (worse throwers have bigger circles), and the white ring marks who will go get it.</span>
-        <span class="kbd">CLICK</span><span>Flat throw. Fast and accurate, shorter range. Long ones have a little arc, so a defender in the middle can't reach them.</span>
-        <span class="kbd">SHIFT+CLICK</span><span>Huck. A long, floating throw that the wind pushes around. Right-click works too.</span>
-        <span class="kbd">Q / E</span><span>Curve the next throw left or right. Press again to go back to straight; it resets after every throw. The disc really flies the curve and still lands where you aim, so you can bend it around the red wedge (a point-block is much less likely) or around a defender standing in the lane. The cost: a slightly slower, less accurate throw, and anyone standing on the bow can get a hand on it.</span>
-        <span class="kbd">SPACE</span><span>Pivot fake. Your marker bites and the mark opens for a moment.</span>
-        <span class="kbd">D</span><span>Send a cutter deep now. The one best placed to beat his man takes off deep, as far as your thrower can reach, with DEEP over his head. While he's on his way another press waits; once he's made his cut you can send another.</span>
-        <span class="kbd">T</span><span>Timeout while you hold the disc. Two per game. Your line gets some energy back.</span>
-        <span class="kbd">1 2 F R</span><span>Advanced defense, while they have the disc: Person or Zone, the next force, the sideline trap on or off. <span class="kbd">[ ]</span> less or more poach, <span class="kbd">- =</span> less or more pressure. Or click the row along the bottom.</span>
+        <span class="kbd keep">TOUCH</span><span>Aim where your thumb is. The circle shows how accurate this thrower is.</span>
+        <span class="kbd keep">LIFT</span><span>Throw. To cancel, lift on the thrower.</span>
+        <span class="kbd keep">TAP</span><span>Hit a teammate in stride.</span>
+        <span class="kbd keep">HUCK</span><span>Make the next throw a huck, long and floating.</span>
+        <span class="kbd keep">&lt; &gt;</span><span>Curve the next throw.</span>
+        <span class="kbd keep">FAKE</span><span>Pivot fake.</span>
+        <span class="kbd keep">DEEP</span><span>Send a cutter deep.</span>
+        <span class="kbd keep">TIMEOUT</span><span>Two a game, while you hold the disc.</span>
+        <span class="kbd keep">DEFENSE</span><span>Advanced defense calls, along the bottom.</span>
+        <span class="kbd keep">II</span><span>Pause and sound.</span>`:`
+        <span class="kbd">MOUSE</span><span>Aim. The circle shows how accurate this thrower is.</span>
+        <span class="kbd">CLICK</span><span>Flat throw: fast, accurate, shorter.</span>
+        <span class="kbd">SHIFT+CLICK</span><span>Huck: long and floating. Right-click works too.</span>
+        <span class="kbd">Q / E</span><span>Curve the next throw.</span>
+        <span class="kbd">SPACE</span><span>Pivot fake.</span>
+        <span class="kbd">D</span><span>Send a cutter deep.</span>
+        <span class="kbd">T</span><span>Timeout, two a game.</span>
+        <span class="kbd">1 2 F R</span><span>Advanced defense: Person or Zone, force, trap. <span class="kbd">[ ]</span> poach, <span class="kbd">- =</span> pressure.</span>
         <span class="kbd">ESC</span><span>Pause.</span>
-        <span class="kbd">M</span><span>Sound on or off.</span>`}
+        <span class="kbd">M</span><span>Sound.</span>`}
       </div>
       <ul>
-        <li>You control whoever holds the disc. Throwers can't run, so every point is a chain of passes into the end zone on the right.</li>
-        <li>The dot over each teammate shows how open he is if you threw it to him right now: <b class="good">green</b> is open, <b class="gold">yellow</b> is contested, <b class="bad">red</b> means his defender will probably get it. The one your aim would send gets a white ring.</li>
-        <li>The <b class="bad">red wedge</b> is the mark. Throws into it can get point-blocked. Fake first, or throw to the open side.</li>
-        <li>Catches come down to position. If the receiver is between the disc and his defender, he catches it. If the defender is between the disc and the receiver, it's usually a D. On hucks, whoever is under it wins. Good hands or good defense can still steal one from a bad spot.</li>
-        <li>Catch ring (a setting, off unless you turn it on): when one of your throws is contested, play slows and a ring closes on the receiver. Press Space, click or tap the field as it closes. Perfect or good timing wins the disc more often. Miss it (early, late, or no press) and he's much less likely to come down with it.</li>
-        <li>A D doesn't always end it. Sometimes the defender catches it clean, but usually he knocks it loose, and a loose disc is live until it hits the ground: catch it and you keep it (in the end zone, that's a goal), but if one of them catches it, it's an interception. Players bid on loose and contested discs with layouts even when they won't get there.</li>
-        <li>Pick an offense style before the game: Vertical, Horizontal, 4-1 or 1-4. Head coach mode sets it in the hub; quick games set it on the pre-game screen. It runs on your O-line points. In Vertical, cuts come from the back of the stack, where there's the most room, and each cutter rejoins at the front. Watch for the jab step: that's the next cutter going.</li>
-        <li>Your team always has someone cutting on the live side (where the mark sends the throw). When you throw, everybody starts setting up for where it'll be caught, and the next cut is timed to break just as it's caught; after a short swing or dump, the thrower sometimes takes off for the give-and-go. Against a zone your team switches to zone offense: three handlers spread for swings, two poppers in the holes behind the cup and two wings stretching the wall. Poppers stay on their own side and pop up into windows with a clear lane from the thrower; wings cut up the line, into the seam or deep when they have an open lane.</li>
-        <li>The marker counts to ten. Throw before the stall. Around 6 your handler comes in for the dump and a cutter takes off deep, in case the dump is covered.</li>
-        <li>Their defense mostly plays person D: each defender sets up on the force side of his man and a step deep, gives more cushion the farther his man is from the disc, and reads cuts a beat late. Quick cutters can juke weak defenders; a strong defender stays locked on. When a cutter breaks free, a teammate nearby may switch onto him. In wind and rain they're more likely to play a 3-3-1 zone (the stall box says ZONE): a cup of three around the thrower, a wall of three behind it and a deep. Swing it around the cup or throw over it.</li>
-        <li>Lose the disc and your D-line plays it out. A coach makes the calls and you get the play-by-play, or turn on Advanced defense to watch at 1.25× and call the scheme, the force, the trap, poach and pressure yourself, starting from the coach's calls each point. Pressure, the trap and the poach eat up a shaky thrower (the THR on the card of whoever has it); a big arm gets around them, and a tired line can't hold a tight mark. The zone smothers weak arms in the wind, and big arms carve it up. Games go to 7.</li>
-        <li>Rosters have 14 players (a head coach program can buy more spots). Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire and slow down, so rotate.</li>
-        <li>Subs only happen between points, unless someone gets hurt on a layout or a sky battle.</li>
-        <li>Legendary cellys (head coach): a player who reaches 9.0 OVR with every skill at its ceiling unlocks one of five legendary celebrations, picked at random, and does it after every goal he scores. Which one stays a surprise until he unlocks it; then it shows on his player screen.</li>
-        <li>Settings belong to each save. In head coach, the Settings button on your program's main screen sets its difficulty (Easy, Normal, Hard, Doom, Edward's Despair, or Dynamic, which adjusts after every point to how you're doing), coach-called lines, the catch ring, Advanced defense, offense and sound. Quick games pick their difficulty, the catch ring and Advanced defense before the game. The difficulty is locked once a game starts.</li>
+        <li>You control whoever holds the disc. Throwers can't run, so pass it into the end zone on the right. Games go to 7.</li>
+        <li>The dot over each teammate shows how open he is right now: <b class="good">green</b> open, <b class="gold">yellow</b> contested, <b class="bad">red</b> covered. The white ring marks who your aim would send it to.</li>
+        <li>The <b class="bad">red wedge</b> is the mark, and throws into it can get blocked. Fake, curve around it, or throw to the open side. A curve is a little slower and less accurate, and anyone on the bow can reach it.</li>
+        <li>Catches come down to position: a receiver between the disc and his defender catches it, and one behind his defender usually loses it. On hucks, whoever is under it wins. A tipped disc is live until it hits the ground.</li>
+        <li>The marker counts to ten. Around 6 your handler comes in for the dump and a cutter goes deep.</li>
+        <li>Your offense style runs your O-line points. In Vertical, watch for the jab step: that's the next cutter going. Against a zone your team switches to zone offense.</li>
+        <li>Their defense plays person D, or a 3-3-1 zone in wind and rain (the stall box says ZONE). Swing it around the cup or throw over it.</li>
+        <li>Lose the disc and your D-line plays it out while you get the play-by-play. With Advanced defense on you watch at 1.25× and make the calls. Pressure, the trap and the poach beat a shaky thrower (THR on his card); a big arm gets around them.</li>
+        <li>Before every point you pick seven: an O-line when you receive, a D-line when you pull. Players who stay on tire, so rotate. Subs come only between points, or when someone gets hurt.</li>
+        <li>With the catch ring on, a contested catch slows down and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes.</li>
+        <li>A player who reaches 9.0 OVR with every skill at its ceiling unlocks a legendary celly for his goals.</li>
       </ul>
     </div>
     <div class="row end actions"><button class="btn" id="back" data-primary>Got it <span class="kbd">Enter</span></button></div>
@@ -3812,8 +3808,8 @@ function quickDiffPicker(el){
   const d=SET.diff;
   const blurb={easy:'Slower, softer defense.',normal:'The game as it was built.',hard:'Sharper, faster defense.',doom:'Much harder than Hard.',despair:'Borderline impossible.',dynamic:`Adjusts to you after every point. Right now it plays ${diffWord(SET.dyn)}.`}[d];
   el.innerHTML=`<div class="row qdiff"><span class="small">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-qdiff="${k}" aria-pressed="${k===d}" title="${DIFFS[k].note}">${DIFFS[k].name}</button>`).join('')}</div><span class="small dim">${blurb}</span></div>
-    <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">Time contested catches yourself.</span></div>
-    <div class="row qdiff"><span class="small">Advanced defense</span><button class="btn small alt" id="qadv" aria-pressed="${SET.advD}">${SET.advD?'On':'Off'}</button><span class="small dim">Watch your D-line and make its calls.</span></div>`;
+    <div class="row qdiff"><span class="small">Catch ring</span><button class="btn small alt" id="qring" aria-pressed="${SET.ring}">${SET.ring?'On':'Off'}</button><span class="small dim">${SET_HINT.ring}</span></div>
+    <div class="row qdiff"><span class="small">Advanced defense</span><button class="btn small alt" id="qadv" aria-pressed="${SET.advD}">${SET.advD?'On':'Off'}</button><span class="small dim">${SET_HINT.advD}</span></div>`;
   el.querySelectorAll('[data-qdiff]').forEach(b=>b.addEventListener('click',()=>{
     if(G.phase!=='idle')return; // only before the game
     SET.diff=b.dataset.qdiff;saveSettings();G.diff=diffFrom(setOf(false));SFX.click();quickDiffPicker(el);
@@ -3990,10 +3986,10 @@ const classSize=lv=>4+2*lv;
 const topOdds=lv=>({five:.03+.02*lv,top:.18+.06*lv}); // chance of a five-star ceiling, and of four or five
 const pct=x=>Math.round(x*100)+'%';
 const FAC={
-  train:{name:'Training center',does:lv=>`Returning players get ${1+lv} development rolls every offseason (they land less often on JV).`},
-  cond:{name:'Conditioning',does:lv=>lv===1?'Standard fitness. Your players tire and recover at the normal rate.':`Your players tire ${(lv-1)*6}% slower and get ${(lv-1)*2} extra energy back per point on the sideline.`},
-  scout:{name:'Recruiting',does:lv=>`${classSize(lv)} freshmen come out each offseason.${lv>=3?' You see each freshman’s exact ceiling.':' Ceilings show as a range until level 3.'}`},
-  feeder:{name:'Middle school program',does:lv=>`${pct(topOdds(lv).top)} of freshmen have a four- or five-star ceiling (${pct(topOdds(lv).five)} five-star), and the rest arrive with ${lv>1?'higher':'ordinary'} ceilings too.`},
+  train:{name:'Training center',does:lv=>`${1+lv} development rolls a year for returning players.`},
+  cond:{name:'Conditioning',does:lv=>lv===1?'Normal fitness.':`Players tire ${(lv-1)*6}% slower and get ${(lv-1)*2} extra energy back per point.`},
+  scout:{name:'Recruiting',does:lv=>`${classSize(lv)} freshmen a year, ${lv>=3?'with exact ceilings':'ceilings shown as a range'}.`},
+  feeder:{name:'Middle school program',does:lv=>`${pct(topOdds(lv).top)} of freshmen have a four- or five-star ceiling (${pct(topOdds(lv).five)} five-star)${lv>1?', and the rest come in higher too':''}.`},
 };
 // Facilities wear down with every game played, and the higher the level the faster: level 1 is the floor and
 // never wears; a level 5 facility drops a level about every 10 games unless you repair it. Repairing costs
@@ -4188,7 +4184,7 @@ function showSaveCodes(back,msg){
   const K=CAR&&CAR.mode==='coach'?CAR:loadCoach();
   show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*640)">
     <div class="eyebrow">Save codes</div><h2>Back up or move your program</h2>
-    <p class="dim small">Your program lives in this browser only. A save code is a copy of it as text: keep it somewhere safe, or load it on another phone, computer or browser. On an iPhone, Safari can clear saved data for sites you haven't opened in a while, and the Home Screen version keeps its own saves, so a code is how you carry a program between them.</p>
+    <p class="dim small">Your program lives only in this browser. Keep its code as a backup, or load it somewhere else.${/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?' On an iPhone, Safari can clear it if you stay away a while, and the Home Screen app keeps its own saves.':''}</p>
     ${K?`<h3>${esc(TEAM(K.teamId).name)} · year ${K.year} · ${K.totals.w}-${K.totals.l} all-time</h3>
       <textarea id="scode" class="code" rows="3" readonly spellcheck="false" aria-label="Your save code">Making your code…</textarea>
       <div class="row"><button class="btn" id="scopy" disabled>Copy code</button>${navigator.share?'<button class="btn alt" id="sshare" disabled>Share</button>':''}<span class="small dim" id="snote"></span></div>`
@@ -4228,30 +4224,28 @@ function showSaveCodes(back,msg){
 }
 // A program's settings, from the head coach hub (main screen). Difficulty can't change in the middle of a game
 // (the hub is only reachable between games, but the lock is checked here too).
+const SET_HINT={ring:'Time contested catches yourself.',advD:'Watch your D-line and make its calls.'};
 function showSettings(back){
   const locked=!!(G&&!G.demo&&G.phase!=='over');
   const K=CAR&&CAR.mode==='coach'?CAR:null;if(!K){back();return}
   const S=setOf(true),d=S.diff,onoff=v=>v?'On':'Off';
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*720)">
     <div class="eyebrow">${esc(TEAM(K.teamId).name)} · Head coach</div><h2>Settings</h2>
-    <p class="small dim">These belong to this program: they're in its save and its save code, and a new program starts fresh.</p>
     <section class="setrow">
       <h3>Difficulty</h3>
       <div class="seg">${Object.keys(DIFFS).map(k=>`<button class="btn small ${k===d?'':'alt'}" data-diff="${k}" aria-pressed="${k===d}" ${locked?'disabled':''}>${DIFFS[k].name}</button>`).join('')}</div>
       <p class="small">${DIFFS[d].note}</p>
       ${d==='dynamic'?`<div class="dyn"><span class="small dim">Easy</span><div class="meter" role="img" aria-label="Dynamic difficulty: ${diffWord(S.dyn)}"><i style="left:${Math.round((S.dyn+DYN_MAX)/(2*DYN_MAX)*100)}%"></i></div><span class="small dim">Hard</span></div>
         <div class="row"><span class="small">Right now it plays ${diffWord(S.dyn)}.</span>${Math.abs(S.dyn)>.01&&!locked?'<button class="btn alt small" id="dynreset">Start it over at Normal</button>':''}</div>`:''}
-      <p class="small ${locked?'gold':'dim'}">${locked?"Locked until this game is over.":"Locked in when a game starts, so it can't change in the middle of one."}</p>
+      ${locked?'<p class="small gold">Locked until this game is over.</p>':''}
     </section>
-    <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${S.auto}">${onoff(S.auto)}</button></div>
-      <p class="small dim">On: the coach picks your seven before every point instead of asking you. You can also switch it from the pause menu during a game.</p></section>
+    <section class="setrow"><div class="row between"><h3>Coach calls lines</h3><button class="btn alt small" id="sauto" aria-pressed="${S.auto}">${onoff(S.auto)}</button></div></section>
     <section class="setrow"><div class="row between"><h3>Catch ring</h3><button class="btn alt small" id="sring" aria-pressed="${!!S.ring}">${onoff(S.ring)}</button></div>
-      <p class="small dim">On: when one of your throws is contested, play slows and a ring closes on the receiver. ${touchUI?'Tap the field':'Press Space or click'} as it closes: good timing wins the battle for the disc. Miss it (early, late, or not at all) and he'll usually lose it. Off: his ratings decide on their own.</p></section>
+      <p class="small dim">${SET_HINT.ring}</p></section>
     <section class="setrow"><div class="row between"><h3>Advanced defense</h3><button class="btn alt small" id="sadv" aria-pressed="${!!S.advD}">${onoff(S.advD)}</button></div>
-      <p class="small dim">On: watch your D-line play defense and change its calls live: the scheme, the force, the sideline trap, poach and pressure. Each point starts from the coach's calls. Off: a coach runs it and you get the play-by-play. You can switch it from the pause menu too; it takes over at the next defense point.</p></section>
-    <section class="setrow"><h3>Offense</h3><div id="scoach"></div></section>
-    <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div>
-      <p class="small dim">For this ${touchUI?'phone or tablet':'computer'}, in every game. ${touchUI?'':'The M key turns it on or off too. '}It's also in the pause menu.</p></section>
+      <p class="small dim">${SET_HINT.advD}</p></section>
+    <section class="setrow"><h3>Offense style</h3><div id="scoach"></div></section>
+    <section class="setrow"><div class="row between"><h3>Sound</h3><button class="btn alt small" id="ssnd" aria-pressed="${!muted}">${onoff(!muted)}</button></div></section>
     <div class="row end actions"><button class="btn" id="sback" data-primary>Done</button></div>
   </div></div>`);
   ui.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{if(locked)return;storeSet(true,'diff',b.dataset.diff);SFX.click();showSettings(back)}));
@@ -4260,7 +4254,7 @@ function showSettings(back){
   on('sauto',()=>{storeSet(true,'auto',!S.auto);showSettings(back)});
   on('sring',()=>{storeSet(true,'ring',!S.ring);showSettings(back)});
   on('sadv',()=>{storeSet(true,'advD',!S.advD);showSettings(back)});
-  showStylePicker(document.getElementById('scoach'),'coach','compact');
+  showStylePicker(document.getElementById('scoach'),'coach','bare');
   on('sback',back);
 }
 function confirmScreen(title,body,yes,onYes,onNo){
@@ -4309,11 +4303,11 @@ function showHallOfFame(){
     return`<div><h3>${label}</h3><table><tbody>${top.map((x,i)=>`<tr><td class="dim">${i+1}</td><td class="trunc">${esc(x.name)}${x.hof?' <b class="gold" title="Hall of Fame">★HOF</b>':''}<div class="dim small">${esc(x.tag)}</div></td><td class="n">${x.L[k]}</td></tr>`).join('')||'<tr><td class="dim">Nobody yet.</td></tr>'}</tbody></table></div>`};
   show(`<div class="screen"><div class="panel hofpanel">
     <div class="row between"><div><div class="eyebrow">${esc(TEAM(CAR.teamId).name)} · Program history</div><h2>Hall of Fame</h2></div><button class="btn" id="hback" data-primary>Back <span class="kbd">Enter</span></button></div>
-    <p class="dim small">Players are inducted when they graduate after a standout career. Legacy points: 1 per goal, 1 per assist, 2 per block, 1 per 20 points played, 12 per Team MVP, 10 per Defensive Player of the Year, 4 per title, plus a bonus for reaching 4 or 5 stars. ${HOF_BAR} gets you in (with at least ${HOF_MIN_GP} games).</p>
+    <p class="dim small">Seniors go in with ${HOF_BAR} legacy points and ${HOF_MIN_GP} games. Goals, assists, blocks (double), points played, awards, titles and stars all count.</p>
     <div class="hof-list">${hof.length?hof.map(h=>`<div class="hof-card"><div class="row between"><div><b class="gold">★</b> <b>${esc(h.name)}</b> <span class="dim">#${h.num} · ${POS[h.pos]} · Class of year ${h.classOf}</span></div><span class="stars">${'★'.repeat(h.life.peak||0)}</span></div>
-      <div class="small">${careerLine(h.life)} · ${h.life.titles} title${h.life.titles===1?'':'s'} · ${h.legacy} legacy points</div>${h.life.honors.length?`<div class="dim small">${h.life.honors.map(esc).join(' · ')}</div>`:''}</div>`).join(''):'<p class="dim">Nobody yet. Develop a star, win some titles, and see who makes it when the seniors graduate.</p>'}</div>
-    <h3>All-time program leaders</h3>
-    <div class="hof-boards">${board('g','Goals')}${board('a','Assists')}${board('d','Blocks')}${board('pts','Points played')}</div>
+      <div class="small">${careerLine(h.life)} · ${h.life.titles} title${h.life.titles===1?'':'s'} · ${h.legacy} legacy points</div>${h.life.honors.length?`<div class="dim small">${h.life.honors.map(esc).join(' · ')}</div>`:''}</div>`).join(''):'<p class="dim">Nobody yet.</p>'}</div>
+    ${pool.some(x=>x.L.pts>0)?`<h3>All-time program leaders</h3>
+    <div class="hof-boards">${board('g','Goals')}${board('a','Assists')}${board('d','Blocks')}${board('pts','Points played')}</div>`:''}
   </div></div>`);
   on('hback',showCoachHub);
 }
@@ -4343,7 +4337,7 @@ function showCoachHub(){
       <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities and skill points">${CAR.cc} CC</span><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
     <div class="hub-grid coach">
       <section class="card">
-        <div class="row between"><h3>Roster</h3><span class="dim small">Players earn skill points by playing, or buy them with CC. ${touchUI?'Tap':'Click'} one to spend his.</span></div>
+        <div class="row between"><h3>Roster</h3><span class="dim small">${touchUI?'Tap':'Click'} a player to spend his skill points.</span></div>
         <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th class="xs">Yr</th><th class="n">OVR</th><th>Now</th><th class="xs">Ceiling</th><th>Line</th><th class="n xs">G/A/D</th><th class="n" title="Skill points to spend">SP</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="dim small">Team OVR ${teamRating(ro).toFixed(1)} · Depth ${depthRating(ro).toFixed(1)} · ${cnt('H')} handlers, ${cnt('C')} cutters, ${cnt('D')} defenders · ${(CAR.jv||[]).length} on JV</div>
       </section>
@@ -4374,7 +4368,7 @@ function showCoachPlayer(id,renaming,note,bought){
         <label for="rnl">Last<input id="rnl" maxlength="16" value="${esc(p.last)}" autocomplete="off"></label>
         <button class="btn small" id="rnsave" data-primary>Save</button><button class="btn alt small" id="rncancel">Cancel</button></div>`
       :`<div class="row"><h2>${esc(pname(p))}</h2><button class="btn alt small" id="rename">Rename</button></div>`}</div><div class="row"><span class="ccbadge" title="Your coaching credits">${CAR.cc} CC</span><span class="ccbadge" title="His skill points">${sp} SP</span></div></div>
-    <div class="row between small"><span class="dim">Next skill point: ${xp} / ${XP_PER_SP} XP</span><span class="dim">Earned by playing (points, goals, assists, blocks, catches, wins) and a little from practice</span></div>
+    <div class="row between small"><span class="dim">Next skill point: ${xp} / ${XP_PER_SP} XP</span><span class="dim">Earned by playing</span></div>
     <div class="xpbar"><i style="width:${Math.round(100*xp/XP_PER_SP)}%"></i></div>
     <div class="row buysp"><button class="btn small alt" id="buysp" ${canBuySP(p)?'':'disabled'}>${atCeil?'Maxed out':hasEnoughSP(p)?'Enough to max out':`Buy a skill point · ${spPrice(p)} CC`}</button><span class="${bought?'gold':'dim'} small" ${bought?'role="status"':''}>${bought?esc(bought):atCeil?'He doesn’t need any more skill points.':hasEnoughSP(p)?'He already has the skill points to reach every ceiling.':CAR.cc<spPrice(p)?`You have ${CAR.cc} CC. Win games to earn more.`:`Spend coaching credits on him. Each one you buy him this season costs 1 CC more than the last${boughtThisYear(p)?` (${boughtThisYear(p)} bought so far)`:''}.`}</span></div>
     <div class="row between"><span>Now <span class="stars">${starStr(starsOf(p))}</span> <span class="dim">OVR ${ovr(p).toFixed(1)}</span></span><span>Ceiling <span class="stars">${starStr(starsAt(p.pot||ovr(p)))}</span> <span class="dim">OVR ${(p.pot||ovr(p)).toFixed(1)}</span></span></div>
@@ -4408,7 +4402,7 @@ function showLinesEditor(){
     show(`<div class="screen"><div class="panel" style="width:calc(var(--u)*760)">
       <div class="row between"><div><div class="eyebrow">Lines</div><h2>Set your O-line and D-line</h2></div>
         <div class="row"><button class="btn alt small" id="bo">Best O-line</button><button class="btn alt small" id="bd">Best D-line</button><button class="btn alt small dt" id="lcancel">Cancel</button><button class="btn small dt" id="lsave" data-primary>Save lines</button></div></div>
-      <p class="dim small"><span class="${L.O.size===7?'good':'bad'}">O-line ${L.O.size}/7</span> (${nh('O')} handlers) · <span class="${L.D.size===7?'good':'bad'}">D-line ${L.D.size}/7</span> (${nh('D')} handlers). Line calls start from these. Anyone hurt or low on energy gets swapped for the best fresh sub, and you can still change any line before a point. A player can be on both lines, but he'll tire.</p>
+      <p class="dim small"><span class="${L.O.size===7?'good':'bad'}">O-line ${L.O.size}/7</span> (${nh('O')} handlers) · <span class="${L.D.size===7?'good':'bad'}">D-line ${L.D.size}/7</span> (${nh('D')} handlers). Every line call starts from these.</p>
       <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th class="xs">Stars</th><th class="n">OFF</th><th class="n">DEF</th><th class="n">STA</th><th>O-line</th><th>D-line</th></tr></thead><tbody>
       ${ro.map(p=>`<tr><td class="trunc">#${p.num} ${esc(pname(p))}</td><td class="pos">${p.pos}</td><td class="stars xs">${'★'.repeat(starsOf(p))}</td><td class="n">${offScore(p).toFixed(1)}</td><td class="n">${defScore(p).toFixed(1)}</td><td class="n">${p.sta}</td>
         <td><button class="tog o ${L.O.has(p.id)?'on':''}" data-l="O" data-id="${p.id}" aria-pressed="${L.O.has(p.id)}">O</button></td><td><button class="tog d ${L.D.has(p.id)?'on':''}" data-l="D" data-id="${p.id}" aria-pressed="${L.D.has(p.id)}">D</button></td></tr>`).join('')}
@@ -4427,17 +4421,17 @@ function showLinesEditor(){
 function showFacilities(msg){
   const cards=Object.keys(FAC).map(k=>{const lv=CAR.fac[k],max=lv>=5,c=facCost(lv),w=CAR.wear[k]||0,rc=repairCost(k),left=gamesLeft(k);
     const cond=lv>1?`<div class="facc"><div class="meter2" role="img" aria-label="Condition ${Math.round((1-w)*100)}%"><i class="${w>=.75?'low':w>=.5?'mid':''}" style="width:${Math.round((1-w)*100)}%"></i></div>
-        <span class="small ${w>=.75?'bad':'dim'}">${Math.round((1-w)*100)}% · drops to level ${lv-1} in ${left} game${left===1?'':'s'}</span></div>`:'<div class="small dim">Level 1 doesn’t wear down.</div>';
+        <span class="small ${w>=.75?'bad':'dim'}">${Math.round((1-w)*100)}% · drops to level ${lv-1} in ${left} game${left===1?'':'s'}</span></div>`:'';
     return`<div class="fac"><h3>${FAC[k].name}</h3><div class="lvl">${[1,2,3,4,5].map(n=>`<span class="${n<=lv?'on':''}"></span>`).join('')}</div>${cond}
       <div class="small">Level ${lv}: ${FAC[k].does(lv)}</div>${max?'':`<div class="small dim">Level ${lv+1}: ${FAC[k].does(lv+1)}</div>`}
       <div class="row facb">${rc?`<button class="btn small alt" data-rep="${k}" ${CAR.cc<rc?'disabled':''}>Repair · ${rc} CC</button>`:''}<button class="btn small" data-fac="${k}" ${max||CAR.cc<c?'disabled':''}>${max?'Maxed out':`Upgrade · ${c} CC`}</button></div></div>`}).join('');
   const n=rosterSize(),L=limits(),full=n>=MAX_SIZE,sc=spotCost(n),next=full?'':SPOT_ORDER[n-BASE_SIZE];
   const spots=`<div class="fac"><h3>Roster spots</h3><div class="small">Varsity: ${n} players (${splitText(L)}).</div>
-      ${full?'<div class="small dim">That’s the most a program can carry.</div>':`<div class="small dim">Spot ${n+1} is a ${POS[next].toLowerCase()} spot, so the roster keeps its 5:6:3 shape. Up to ${MAX_SIZE}, each one costs more than the last. More players means fresher legs late in games.</div>`}
+      ${full?'<div class="small dim">That’s the most a program can carry.</div>':`<div class="small dim">Up to ${MAX_SIZE}, each one costs more than the last.</div>`}
       <div class="row facb"><button class="btn small" id="fspot" ${full||CAR.cc<sc?'disabled':''}>${full?`${MAX_SIZE} of ${MAX_SIZE}`:`Add a ${POS[next].toLowerCase()} · ${sc} CC`}</button></div></div>`;
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*900)">
     <div class="row between"><div><div class="eyebrow">Facilities</div><h2>Build the program</h2></div><span class="ccbadge">${CAR.cc} CC</span></div>
-    <p class="small dim">Facilities wear down with every game, faster the higher they go, and drop a level when they're worn out. Repair them before that happens.</p>
+    <p class="small dim">Above level 1 they wear down with every game. Repair them before they drop a level.</p>
     ${msg?`<p class="gold small" role="status">${esc(msg)}</p>`:''}
     <div class="fac-grid">${cards}${spots}</div>
     <div class="row end actions"><button class="btn" id="fback" data-primary>Back</button></div></div></div>`);
@@ -4701,7 +4695,7 @@ function showJV(back,msg){
   const midSeason=!CAR.offseason;
   show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*760)">
     <div class="eyebrow">${esc(TEAM(CAR.teamId).name)} · JV</div><h2>JV team</h2>
-    <p class="dim small">Freshmen you don't take on varsity play JV. You don't run it: they practice and play on their own and develop through the season, a little slower than they would on varsity. Each offseason you can promote them to fill open varsity spots${midSeason?', and during the season you can call one up in place of a varsity player at his position (send a varsity player down from his player screen)':''}.</p>
+    <p class="dim small">Freshmen who don't make varsity develop here on their own.${midSeason?' Calling one up sends down a varsity player at his position.':''}</p>
     ${midSeason&&GROUPS.some(g=>openSpots()[g])?`<p class="gold small">Open varsity spot${GROUPS.reduce((t,g)=>t+openSpots()[g],0)===1?'':'s'}: ${GROUPS.filter(g=>openSpots()[g]).map(g=>posPlural(g,openSpots()[g])).join(', ')}. Call a JV player at that position up to fill it, with nobody going down.</p>`:''}
     ${msg?`<p class="gold small" role="status">${esc(msg)}</p>`:''}
     <table class="roster"><thead><tr><th>Player</th><th>Pos</th><th>Yr</th><th class="n">OVR</th><th>Now</th><th>Ceiling</th><th class="xs">Best at</th><th class="n">This season</th>${midSeason?'<th></th>':''}</tr></thead><tbody>
