@@ -3872,6 +3872,7 @@ function migrate(c){
     for(const k of Object.keys(FAC))c.fac[k]=clamp(Math.round(+c.fac[k]||1),1,5);
     const w=c.wear&&typeof c.wear==='object'?c.wear:{};c.wear={};for(const k of Object.keys(FAC))c.wear[k]=clamp(+w[k]||0,0,.999);
     c.size=clamp(Math.round(+c.size||BASE_SIZE),BASE_SIZE,MAX_SIZE);
+    c.stad=cleanStad(c.stad);
     // excess skill points don't exist: a maxed-out player holds none
     for(const p of(c.rosters[c.teamId]||[]).concat(c.jv))if(p.cap&&!ATTR.some(a=>p[a]<10&&p[a]<p.cap[a]))p.sp=0;
     unlockLegends(c); // players who already qualify
@@ -4006,6 +4007,25 @@ function wearFacilities(){
     else{CAR.wear[k]=w;if(w0<.75&&w>=.75)notes.push({t:`${FAC[k].name} needs repairs: it drops to level ${lv-1} in ${gamesLeft(k)} game${gamesLeft(k)===1?'':'s'}.`})}
   }
   return notes;
+}
+// The stadium: things to buy for your home field. All looks: nothing here changes a game, and none of it wears out.
+// cost has one price per step (the stands take two), and CAR.stad holds how many steps of each you own.
+const STAD={
+  cooler:{name:'Drink station',cost:[4]},
+  bench:{name:'Team bench',cost:[6]},
+  tents:{name:'Team tents',cost:[6]},
+  flags:{name:'School flags',cost:[6]},
+  ads:{name:'Sideline ads',cost:[8]},
+  truck:{name:'Food truck',cost:[10]},
+  board:{name:'Scoreboard',cost:[15]},
+  stand:{name:'Stands',cost:[12,20],step:['Longer','Add a roof']},
+};
+const cleanStad=o=>Object.fromEntries(Object.keys(STAD).map(k=>[k,clamp(Math.round(+(o&&o[k])||0),0,STAD[k].cost.length)]));
+const stadCost=k=>STAD[k].cost[CAR.stad[k]]??null; // the next step's price, or null when it's finished
+function buyStad(k){
+  if(!Object.hasOwn(STAD,k))return false;
+  const c=stadCost(k);if(c==null||CAR.cc<c)return false;
+  CAR.cc-=c;CAR.stad[k]++;saveProgram();return true;
 }
 // Varsity spots. Every program starts at 14 (five handlers, six cutters, three defenders) and can buy its way
 // up to 25, one spot at a time. Each new spot goes to the position furthest behind the 5:6:3 split, so the
@@ -4266,7 +4286,7 @@ function startCoach(teamId){
   const rosters={},prestige={};
   for(const t of TEAMS){prestige[t.id]=t.elite?5:randi(1,5);rosters[t.id]=genRoster(Math.random,prestige[t.id],t.elite)}
   const ro=rosters[teamId];
-  CAR={v:1,mode:'coach',teamId,year:1,cc:8,fac:{train:1,cond:1,scout:1,feeder:1},wear:{},size:BASE_SIZE,lines:{O:bestLine(ro,'O').map(p=>p.id),D:bestLine(ro,'D').map(p=>p.id)},
+  CAR={v:1,mode:'coach',teamId,year:1,cc:8,fac:{train:1,cond:1,scout:1,feeder:1},wear:{},stad:cleanStad(),size:BASE_SIZE,lines:{O:bestLine(ro,'O').map(p=>p.id),D:bestLine(ro,'D').map(p=>p.id)},
     rosters,prestige,titles:0,history:[],totals:{gp:0,w:0,l:0},awards:[],offseason:null,style:'vert',set:{diff:'normal',dyn:0,auto:false,ring:false,advD:false}};
   CAR.jv=genJV(CAR);
   newSeason();saveProgram();showCoachHub();
@@ -4730,7 +4750,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 window.__huck={get dset(){return G&&G.dset},tune:DTUNE,setPolicy:(p,hook)=>{G.dPolicy=p==='coach'?'coach':'manual';G.dHook=hook||null;if(p==='middle')G.dset=Object.assign({},DSET_MID)},coachD:(w,c)=>coachD(w,c),coachPick:(ro,k)=>coachPick(ro,k),setD:(k,v,w)=>setD(k,v,w),forceOS:y=>forceOS(y),lev:{stallSec:()=>stallSec(),throwErr:(t,d,y)=>throwErr(t,d,y),markBlockK:()=>markBlockK(),dropK:()=>dropK()},throwChoice:(o,st,r,f)=>throwChoice(o,st,r,f),beginDefPoint:(x,f,y)=>beginDefPoint(x,f,y),simDefPoint:(x,f,y)=>simDefPoint(x,f,y),applyDefResult:r=>applyDefResult(r),mine:e=>mine(e),entCol:e=>entCol(e),
   endDef:o=>turnover({label:'D!',x:o.x,y:o.y,kind:o.kind,by:o.by}),endPointFatigue:()=>endPointFatigue(),get advSpeed(){return advSpeed()},
   forceGoal:()=>{if(!G||!G.oppBall||G.holder<0)return;const t=G.off[G.holder],e=G.off.find(o=>o!==t);goal(e,t)},get pbpWhy(){return PBP_WHY},set forceInjury(v){FORCE_INJ=!!v},get forceInjury(){return FORCE_INJ},injure:e=>maybeInjury(e,.05),
-  get G(){return G},get CAR(){return CAR},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},pbpLines:(l,r,o)=>pbpLines(l,r,o),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
+  get G(){return G},get CAR(){return CAR},stadium:{STAD,cost:k=>stadCost(k),buy:k=>buyStad(k)},throwDisc,startCoach:id=>startCoach(id),step:dt=>update(dt),openness:e=>openness(e),leadSpot:(h,e)=>leadSpot(h,e),catchPct:o=>catchPct(o),setupPossession:(x,y,l)=>setupPossession(x,y,l),slotPos:e=>slotPos(e),stallNum:()=>stallNum(),get device(){return{touchUI,PHONE,CROP,SCALE,touching:TOUCH.on}},touchAim:()=>touchAim(),leadFor:(h,e,k)=>leadFor(h,e,k),get settings(){return SET},pbpLines:(l,r,o)=>pbpLines(l,r,o),adapt:w=>adaptDifficulty(w),freshClass:o=>genFreshmanClass(o),point:()=>afterPoint(),ringPress:()=>{if(G.flight&&G.flight.ring&&G.flight.ring.press==null)ringPress()},predict:(f,e)=>predictContact(f,e),setReach:v=>{RING_REACH=v},ringFx:()=>RING_EFFECT,build:()=>buildEnts(),legend:v=>{const e=G.off[G.holder>=0?G.holder:0];(e.p.base||e.p).celly=v;goal(e,G.off.find(o=>o!==e),false);return e.idx},unlock:()=>unlockLegends().map(p=>pname(p)+':'+p.celly),tip:(o,z,dive)=>defPlay(o,z,dive),look:l=>{Object.assign(G.look,l);G.rain=WET.has(G.look.wx);G.rainDrops=Array.from({length:G.look.wx==='downpour'?240:110},()=>({x:Math.random()*W,y:Math.random()*H,s:rand(320,480)*(G.look.wx==='downpour'?1.35:1)}));return G.look}};
 })();
 </script>
 </body>
