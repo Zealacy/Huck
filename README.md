@@ -22,6 +22,7 @@ The main mode: run one program for as many seasons as you like.
 
 - Players earn skill points by playing, and you choose which ratings to spend them on. Each rating has its own ceiling, and once a player reaches all of them he's done developing.
 - Wins earn coaching credits (CC). Spend them on facilities (training, conditioning, recruiting and a middle school program), on repairs as those wear down, on extra roster spots up to 25, or on skill points for a player: 3 CC for the first each season, then one more for each after.
+- The Stadium screen spends CC on your home field, all for looks: bigger stands, a scoreboard, a food truck, sideline ads, flags, tents, a drink station and a bench with your subs on it.
 - Every offseason the seniors graduate and you fill varsity for free from your JV and a new freshman class. Recruiting decides how many freshmen come out and the middle school program how good they are. Freshmen you pass on play JV and develop on their own.
 - During the season you can swap players between JV and varsity at the same position, rename players, and set the O- and D-lines that every line call starts from.
 - Players keep career stats and honors, and the best careers go into the program's Hall of Fame.

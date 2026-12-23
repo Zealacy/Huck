@@ -209,6 +209,13 @@ td.pos{font-family:var(--font-display);font-size:calc(var(--u)*11);color:var(--s
 .tog:focus-visible{outline:calc(var(--u)*2) solid var(--gold)}
 .fac-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*12)}
 .fac{background:var(--ink);padding:calc(var(--u)*12);display:flex;flex-direction:column;gap:calc(var(--u)*8);min-width:0}
+.hubnav{gap:calc(var(--u)*8)}
+.stad-pic{display:block;box-sizing:border-box;width:100%;image-rendering:pixelated;border:calc(var(--u)*3) solid var(--ink)}
+.stad-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stad-grid canvas{display:block;width:100%;image-rendering:pixelated}
+.stad-grid .fac{padding:calc(var(--u)*8)}
+.stad-grid .btn{width:100%}
+html.phone .stad-grid h3{font-size:calc(var(--u)*13);white-space:nowrap}
 .fac .facb{margin-top:auto;gap:calc(var(--u)*8);flex-wrap:wrap}
 .buysp{gap:calc(var(--u)*10);flex-wrap:wrap;margin:calc(var(--u)*6) 0}
 .facc{display:flex;flex-direction:column;gap:calc(var(--u)*4)}
@@ -389,7 +396,7 @@ const cvs=document.getElementById('cv'),ui=document.getElementById('ui'),frame=d
 ctx.imageSmoothingEnabled=false;
 const PAL={night:'#14202e',panel:'#1f3044',panel2:'#2b4560',chalk:'#f3efe2',dim:'#a9b8c6',sunset:'#ff8f3d',sea:'#6fd0c1',gold:'#ffd25a',red:'#ff6b5d',ink:'#0b121a',cone:'#ff7a1a'};
 const FONT='Silkscreen, "Courier New", monospace';
-const VERSION='Version 49.4 · Dec 20';
+const VERSION='Version 50 · Dec 23';
 
 // ---------------------------------------------------------------- helpers
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -4440,7 +4447,8 @@ function showCoachHub(){
   show(`<div class="screen"><div class="panel hub">
     <div class="row between"><div><div class="eyebrow">Head coach · Year ${CAR.year}</div><h2>${esc(t.name)}</h2>
       <div class="dim">${esc(t.city)}, ${t.st} · ${st.w}-${st.l} this year · ${CAR.titles} title${CAR.titles===1?'':'s'} · ${CAR.totals.w}-${CAR.totals.l} all-time</div></div>
-      <div class="row"><span class="ccbadge" title="Coaching credits: spend them on facilities and skill points">${CAR.cc} CC</span><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save and exit</button></div></div>
+      <span class="ccbadge" title="Coaching credits: spend them on facilities, your stadium and skill points">${CAR.cc} CC</span></div>
+    <div class="row hubnav"><button class="btn alt small" id="ksett">Settings</button><button class="btn alt small" id="klines">Lines</button><button class="btn alt small" id="kjv">JV</button><button class="btn alt small" id="kfac">Facilities</button><button class="btn alt small" id="kstad">Stadium</button><button class="btn alt small" id="khof">Hall of Fame</button><button class="btn alt small" id="kcode">Save code</button><button class="btn alt small" id="kquit">Save &amp; exit</button></div>
     <div class="hub-grid coach">
       <section class="card">
         <div class="row between"><h3>Roster</h3><span class="dim small">${touchUI?'Tap':'Click'} a player to spend his skill points.</span></div>
@@ -4454,7 +4462,7 @@ function showCoachHub(){
   ui.querySelectorAll('tr[data-pid]').forEach(tr=>{const go=()=>{SFX.click();showCoachPlayer(tr.dataset.pid)};tr.addEventListener('click',go);tr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}})});
   showStylePicker(document.getElementById('stylepick'),'coach','compact');
   on('kplay',playCoachGame);on('koff',startOffseason);on('kplay2',playCoachGame);on('koff2',startOffseason);
-  on('ksett',()=>showSettings(showCoachHub));on('klines',showLinesEditor);on('kfac',showFacilities);on('khof',showHallOfFame);on('kjv',()=>showJV(showCoachHub));
+  on('ksett',()=>showSettings(showCoachHub));on('klines',showLinesEditor);on('kfac',showFacilities);on('kstad',showStadium);on('khof',showHallOfFame);on('kjv',()=>showJV(showCoachHub));
   on('kquit',()=>{saveProgram();showTitle()});
   on('kcode',()=>{saveProgram();showSaveCodes(showCoachHub)});
 }
@@ -4550,6 +4558,25 @@ function showFacilities(msg){
     showFacilities(`Varsity now carries ${n+1}. The new ${POS[g].toLowerCase()} spot is open: ${jv?'call a JV '+POS[g].toLowerCase()+' up from the JV screen now, or ':''}it fills from JV or the freshman class next offseason.`);
   });
   on('fback',showCoachHub);
+}
+// The stadium: your field as it is now, then each thing with a picture of it in place (the next step, until it's finished).
+const STAD_AT={cooler:47,bench:40,tents:23,flags:102.6,ads:62,truck:17.6,board:92,stand:32}; // where to point its picture, in yards
+function showStadium(){
+  const cards=Object.keys(STAD).map(k=>{const c=stadCost(k),lv=CAR.stad[k],t=STAD[k];
+    return`<div class="fac"><canvas id="sp-${k}" aria-hidden="true"></canvas><h3>${t.name}</h3>
+      <div class="row facb"><button class="btn small" data-stad="${k}" ${c==null||CAR.cc<c?'disabled':''} aria-label="${t.name}: ${c==null?'built':`${t.step?t.step[lv]:'buy'}, ${c} CC`}">${c==null?'Built':`${t.step?t.step[lv]:'Buy'} · ${c} CC`}</button></div></div>`}).join('');
+  show(`<div class="screen"><div class="panel long" style="width:calc(var(--u)*900)">
+    <div class="row between"><div><div class="eyebrow">Stadium</div><h2>Your home field</h2></div><span class="ccbadge">${CAR.cc} CC</span></div>
+    <canvas id="spic" class="stad-pic" role="img" aria-label="Your home field"></canvas>
+    <p class="small dim">Just for looks. You'll see it at home games.</p>
+    <div class="fac-grid stad-grid">${cards}</div>
+    <div class="row end actions"><button class="btn" id="stback" data-primary>Back</button></div></div></div>`);
+  paintField(document.getElementById('spic'),CAR.stad,0,88,W,96);
+  for(const k in STAD){const cam=clamp(STAD_AT[k]-40,-4,34),x=Math.round((STAD_AT[k]-cam)*PPY)-92;
+    paintField(document.getElementById('sp-'+k),{...CAR.stad,[k]:Math.min(CAR.stad[k]+1,STAD[k].cost.length)},x,106,184,64,cam)}
+  ui.querySelectorAll('[data-stad]').forEach(b=>{const k=b.dataset.stad,lv=CAR.stad[k];
+    b.addEventListener('click',()=>{if(CAR.stad[k]===lv&&buyStad(k)){SFX.level();showStadium()}})}); // (lv: a double tap buys one step)
+  on('stback',showCoachHub);
 }
 function playCoachGame(){
   const ng=nextGame();
